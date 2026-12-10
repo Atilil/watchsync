@@ -12,8 +12,9 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.WatchSync.Services;
 
 /// <summary>
-/// Finds the other copies of an item (same movie or episode in other libraries).
-/// Candidates are fetched by provider id, then confirmed with <see cref="MediaIdentity"/>.
+/// Finds the group of copies of an item (same movie or episode in other libraries).
+/// Candidates are fetched by provider id, confirmed with <see cref="MediaIdentity"/>, then grouped
+/// with <see cref="CopyGrouping"/> like the full sync does.
 /// </summary>
 public class MediaMatcher : IMediaMatcher
 {
@@ -32,39 +33,74 @@ public class MediaMatcher : IMediaMatcher
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<BaseItem> FindMatchingItems(BaseItem sourceItem)
+    public IReadOnlyList<BaseItem> FindGroup(BaseItem item)
     {
         var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
-        var source = ToFacts(sourceItem);
-        if (source is null)
+        var excludedLibraries = config.ExcludedLibraryIds ?? new List<string>();
+        var movieProviders = MovieProviders(config);
+        var seriesProviders = SeriesProviders(config);
+        var itemFacts = ToFacts(item);
+        if (itemFacts is null || IsInExcludedLibrary(item, excludedLibraries))
         {
             return Array.Empty<BaseItem>();
         }
 
-        var candidates = sourceItem is Episode episode
-            ? FindEpisodeCandidates(episode, config)
-            : FindMovieCandidates(source, config);
+        // The full sync groups a whole set of linked copies at once. Follow the candidates of the
+        // candidates until that set is complete, so a disagreement further along is seen here too.
+        var items = new List<BaseItem> { item };
+        var facts = new List<MediaFacts> { itemFacts };
+        var found = new HashSet<Guid> { item.Id };
+        for (var next = 0; next < items.Count; next++)
+        {
+            foreach (var candidate in FindCandidates(items[next], facts[next], config))
+            {
+                if (found.Contains(candidate.Id) || IsInExcludedLibrary(candidate, excludedLibraries))
+                {
+                    continue;
+                }
 
-        var excludedLibraries = config.ExcludedLibraryIds ?? new List<string>();
-        var matches = candidates
-            .Where(item => item.Id != sourceItem.Id)
-            .Where(item => !IsInExcludedLibrary(item, excludedLibraries))
-            .Where(item => AreSame(source, item, config))
-            // Query results are fresh copies. SaveUserData only refreshes the instance it is
-            // given, and item pages read the cached one: sync through the cached instance.
-            .Select(item => _libraryManager.GetItemById(item.Id) ?? item)
-            .ToList();
+                var candidateFacts = ToFacts(candidate);
+                if (candidateFacts is not null && MediaIdentity.AreSame(
+                    facts[next],
+                    candidateFacts,
+                    movieProviders,
+                    seriesProviders,
+                    config.UseTitleYearFallback))
+                {
+                    found.Add(candidate.Id);
+                    items.Add(candidate);
+                    facts.Add(candidateFacts);
+                }
+            }
+        }
 
-        _logger.LogDebug("Found {Count} match(es) for {ItemName}", matches.Count, sourceItem.Name);
-        return matches;
-    }
+        var grouping = CopyGrouping.Build(
+            facts,
+            movieProviders,
+            seriesProviders,
+            config.UseTitleYearFallback);
 
-    /// <inheritdoc />
-    public bool AreItemsMatching(BaseItem item1, BaseItem item2)
-    {
-        var facts = ToFacts(item1);
-        return facts is not null
-            && AreSame(facts, item2, Plugin.Instance?.Configuration ?? new PluginConfiguration());
+        // Debug only: the full sync already warns once per ambiguous copy, live sync would on every playback.
+        var ambiguous = grouping.Ambiguous.FirstOrDefault(a => a.Index == 0);
+        if (ambiguous is not null)
+        {
+            _logger.LogDebug(
+                "Live sync skipped, ambiguous copy: {ItemName} ({ItemId}) {Ids}, conflicting copies: {Conflicts}",
+                item.Name,
+                item.Id,
+                itemFacts.Describe(),
+                string.Join("; ", ambiguous.ConflictingWith.Select(i => $"{items[i].Name} ({items[i].Id}) {facts[i].Describe()}")));
+            return Array.Empty<BaseItem>();
+        }
+
+        var group = grouping.Groups.FirstOrDefault(g => g.Contains(0));
+        if (group is null)
+        {
+            _logger.LogDebug("Live sync skipped, no other copy of {ItemName} ({ItemId})", item.Name, item.Id);
+            return Array.Empty<BaseItem>();
+        }
+
+        return group.Select(i => items[i]).ToList();
     }
 
     /// <summary>
@@ -85,16 +121,10 @@ public class MediaMatcher : IMediaMatcher
         _ => null
     };
 
-    private static bool AreSame(MediaFacts source, BaseItem candidate, PluginConfiguration config)
-    {
-        var facts = ToFacts(candidate);
-        return facts is not null && MediaIdentity.AreSame(
-            source,
-            facts,
-            MovieProviders(config),
-            SeriesProviders(config),
-            config.UseTitleYearFallback);
-    }
+    private List<BaseItem> FindCandidates(BaseItem item, MediaFacts facts, PluginConfiguration config)
+        => item is Episode episode
+            ? FindEpisodeCandidates(episode, config)
+            : FindMovieCandidates(facts, config);
 
     private List<BaseItem> FindMovieCandidates(MediaFacts source, PluginConfiguration config)
     {

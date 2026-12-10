@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Jellyfin.Plugin.WatchSync.Services;
 
@@ -32,4 +33,17 @@ public sealed record MediaFacts(
     int? Season = null,
     int? Episode = null,
     string? Title = null,
-    int? Year = null);
+    int? Year = null)
+{
+    /// <summary>The provider ids, plus the series ids and numbers for an episode, for the log.</summary>
+    /// <returns>A short description of the ids.</returns>
+    public string Describe()
+    {
+        static string Ids(IReadOnlyDictionary<string, string>? ids)
+            => ids is null || ids.Count == 0 ? "none" : string.Join(", ", ids.Select(i => $"{i.Key}={i.Value}"));
+
+        return Kind == MediaKind.Episode
+            ? $"[series {Ids(SeriesProviderIds)}, S{Season}E{Episode}]"
+            : $"[{Ids(ProviderIds)}]";
+    }
+}

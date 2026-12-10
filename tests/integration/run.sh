@@ -162,14 +162,44 @@ check "episode: other episode of the season untouched" false "$(played "$ep1_4k"
 
 check "full sync: divergence before the task" "true false" "$(played "$ep1_1080") $(played "$ep1_4k")"
 task=$(api GET /ScheduledTasks | jq -er '.[] | select(.Key == "WatchSyncFullSync") | .Id')
-api POST "/ScheduledTasks/Running/$task"
-task_done() { api GET "/ScheduledTasks/$task" | jq -e '.State == "Idle" and .LastExecutionResult != null'; }
-wait_for 120 "the full sync task" task_done
+last_run() { api GET "/ScheduledTasks/$task" | jq -r '.LastExecutionResult.EndTimeUtc // ""'; }
+task_done() { # END_TIME_OF_THE_PREVIOUS_RUN
+    api GET "/ScheduledTasks/$task" | jq -e --arg before "$1" '.State == "Idle" and (.LastExecutionResult.EndTimeUtc // "") != $before'
+}
+full_sync() {
+    local before
+    before=$(last_run)
+    api POST "/ScheduledTasks/Running/$task"
+    wait_for 120 "the full sync task" task_done "$before"
+}
+full_sync
 check "full sync: task completed" Completed "$(api GET "/ScheduledTasks/$task" | jq -r .LastExecutionResult.Status)"
 check "full sync: missing played state repaired" true "$(played "$ep1_4k")"
 check "full sync: ambiguous copy untouched" false "$(played "$heat_4k")"
 check "full sync: copy conflicting through it untouched" false "$(played "$heat_extended")"
 check "full sync: ambiguous copy reported" 1 "$(podman logs "$container" 2>&1 | grep -c 'Ambiguous copy not synced: Heat (')"
+
+# --- Live sync groups like the full sync: an ambiguous copy and its neighbours are not synced
+
+# A whole playback (the copies last 5 s) ends in PlaybackFinished, the live sync's main trigger.
+api POST /Sessions/Playing "{\"ItemId\":\"$heat_4k\",\"PositionTicks\":0}"
+api POST /Sessions/Playing/Stopped "{\"ItemId\":\"$heat_4k\",\"PositionTicks\":50000000}"
+check "live, ambiguous copy played through: it is played" true "$(played "$heat_4k")"
+check "live, ambiguous copy played through: conflicting copy untouched" false "$(played "$heat_extended")"
+api DELETE "/UserPlayedItems/$heat_1080?userId=$user" >/dev/null
+check "live, neighbour reset: ambiguous copy untouched" true "$(played "$heat_4k")"
+api POST "/UserItems/$heat_extended/UserData?userId=$user" '{"PlaybackPositionTicks":20000000}' >/dev/null
+check "live, neighbour progress: ambiguous copy untouched" 0 "$(user_data "$heat_4k" PlaybackPositionTicks)"
+
+# A live change on a real group, so the next full sync has something it could disagree with.
+api POST "/UserItems/$ep2_4k/UserData?userId=$user" '{"PlayCount":3}' >/dev/null
+check "live, group: play count carried over" 3 "$(user_data "$ep2_1080" PlayCount)"
+
+full_sync
+check "live then full sync: same state, nothing to update" 1 \
+    "$(podman logs "$container" 2>&1 | grep 'Full sync completed' | tail -1 | grep -c ', 0 copy(ies) updated')"
+check "ambiguity warned once per full sync, never by live sync" 2 \
+    "$(podman logs "$container" 2>&1 | grep '\[WRN\]' | grep -c 'Heat')"
 
 # --- Reset clears only the synced fields
 

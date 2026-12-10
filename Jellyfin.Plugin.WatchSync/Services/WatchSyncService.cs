@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Hosting;
@@ -11,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.WatchSync.Services;
 
 /// <summary>
-/// Listens for user data changes and copies them to the other copies of the same media.
+/// Listens for user data changes and syncs the group of copies of the changed media.
 /// </summary>
 public class WatchSyncService : IHostedService
 {
@@ -102,8 +101,8 @@ public class WatchSyncService : IHostedService
             return;
         }
 
-        var matches = _mediaMatcher.FindMatchingItems(e.Item);
-        if (matches.Count == 0)
+        var group = _mediaMatcher.FindGroup(e.Item);
+        if (group.Count == 0)
         {
             return;
         }
@@ -119,10 +118,9 @@ public class WatchSyncService : IHostedService
             e.SaveReason,
             isReset ? "resetting" : "syncing",
             e.Item.Name,
-            matches.Count);
+            group.Count - 1);
         try
         {
-            BaseItem[] group = [e.Item, .. matches];
             var options = GroupSync.OptionsFrom(config);
             if (isReset)
             {

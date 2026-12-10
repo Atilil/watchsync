@@ -146,24 +146,13 @@ public class FullSyncTask : IScheduledTask
                 item.Name,
                 item.Id,
                 MediaMatcher.GetLibrary(item)?.Name ?? "unknown",
-                Describe(facts[ambiguous.Index]),
-                string.Join("; ", ambiguous.ConflictingWith.Select(i => $"{items[i].Name} ({items[i].Id}) {Describe(facts[i])}")));
+                facts[ambiguous.Index].Describe(),
+                string.Join("; ", ambiguous.ConflictingWith.Select(i => $"{items[i].Name} ({items[i].Id}) {facts[i].Describe()}")));
         }
 
         return grouping.Groups
             .Select(group => group.Select(i => items[i]).ToList())
             .ToList();
-    }
-
-    /// <summary>The provider ids of a copy, plus its series ids for an episode, for the log.</summary>
-    private static string Describe(MediaFacts facts)
-    {
-        static string Ids(IReadOnlyDictionary<string, string>? ids)
-            => ids is null || ids.Count == 0 ? "none" : string.Join(", ", ids.Select(i => $"{i.Key}={i.Value}"));
-
-        return facts.Kind == MediaKind.Episode
-            ? $"[series {Ids(facts.SeriesProviderIds)}, S{facts.Season}E{facts.Episode}]"
-            : $"[{Ids(facts.ProviderIds)}]";
     }
 
     private int SyncUser(Jellyfin.Database.Implementations.Entities.User user, List<List<BaseItem>> groups, MergeOptions options)
