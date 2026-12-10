@@ -222,19 +222,26 @@ public class MediaMatcher : IMediaMatcher
         return libraryId is not null && excludedLibraries.Contains(libraryId.Value.ToString());
     }
 
-    private static Guid? GetLibraryId(BaseItem item)
+    private static Guid? GetLibraryId(BaseItem item) => GetLibrary(item)?.Id ?? item.ParentId;
+
+    /// <summary>
+    /// The library (top-level folder) holding the item, or null when it cannot be found.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <returns>The library folder, or null.</returns>
+    internal static Folder? GetLibrary(BaseItem item)
     {
         var parent = item;
         while (parent != null)
         {
             if (parent is Folder folder && folder.IsTopParent)
             {
-                return folder.Id;
+                return folder;
             }
 
             parent = parent.GetParent();
         }
 
-        return item.ParentId;
+        return null;
     }
 }

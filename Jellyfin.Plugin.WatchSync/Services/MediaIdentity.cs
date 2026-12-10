@@ -57,6 +57,36 @@ public static class MediaIdentity
     }
 
     /// <summary>
+    /// Returns true when the two items explicitly contradict each other: different kinds, different
+    /// episodes, or a provider with two different ids. Two items that merely share nothing do not.
+    /// </summary>
+    /// <param name="a">First item.</param>
+    /// <param name="b">Second item.</param>
+    /// <param name="movieProviders">Providers to compare for movies; defaults to <see cref="DefaultMovieProviders"/>.</param>
+    /// <param name="seriesProviders">Providers to compare for series; defaults to <see cref="DefaultSeriesProviders"/>.</param>
+    /// <returns>True if the two items cannot be the same content.</returns>
+    public static bool Disagree(
+        MediaFacts a,
+        MediaFacts b,
+        IReadOnlyList<string>? movieProviders = null,
+        IReadOnlyList<string>? seriesProviders = null)
+    {
+        if (a.Kind != b.Kind)
+        {
+            return true;
+        }
+
+        if (a.Kind == MediaKind.Episode)
+        {
+            return a.Season != b.Season
+                || a.Episode != b.Episode
+                || IdsAgree(a.SeriesProviderIds, b.SeriesProviderIds, seriesProviders ?? DefaultSeriesProviders) == false;
+        }
+
+        return IdsAgree(a.ProviderIds, b.ProviderIds, movieProviders ?? DefaultMovieProviders) == false;
+    }
+
+    /// <summary>
     /// Identity keys of an item, used to bucket candidate copies before confirming them with
     /// <see cref="AreSame"/>. Two copies of the same content share at least one key; sharing a key
     /// is not enough on its own (ids may conflict elsewhere).

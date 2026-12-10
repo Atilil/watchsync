@@ -226,6 +226,44 @@ public class MediaIdentityTests
         Assert.Equal(a, b);
     }
 
+    // --- Disagree: only an explicit contradiction, never the mere absence of a shared id ---
+
+    [Fact]
+    public void Disagree_MoviesWithTwoDifferentIdsForOneProvider()
+    {
+        Assert.True(MediaIdentity.Disagree(Movie(("Imdb", "tt1")), Movie(("Imdb", "tt2"))));
+    }
+
+    [Fact]
+    public void Disagree_NotWhenMoviesShareNoProvider()
+    {
+        Assert.False(MediaIdentity.Disagree(Movie(("Tmdb", "1")), Movie(("Imdb", "tt2"))));
+    }
+
+    [Fact]
+    public void Disagree_NotOnTitleAlone()
+    {
+        Assert.False(MediaIdentity.Disagree(TitledMovie("Heat", 1995), TitledMovie("Arrival", 2016)));
+    }
+
+    [Fact]
+    public void Disagree_MovieAndEpisode()
+    {
+        Assert.True(MediaIdentity.Disagree(Movie(("Imdb", "tt1")), Episode(1, 1, ("Imdb", "tt1"))));
+    }
+
+    [Fact]
+    public void Disagree_DifferentEpisodesOfTheSameSeries()
+    {
+        Assert.True(MediaIdentity.Disagree(Episode(1, 1, ("Tvdb", "81189")), Episode(1, 2, ("Tvdb", "81189"))));
+    }
+
+    [Fact]
+    public void Disagree_SameEpisodeOfSeriesWithDifferentIds()
+    {
+        Assert.True(MediaIdentity.Disagree(Episode(1, 1, ("Tvdb", "1")), Episode(1, 1, ("Tvdb", "2"))));
+    }
+
     // --- Helpers ---
 
     private static MediaFacts TitledMovie(string title, int? year, params (string Provider, string Id)[] ids)

@@ -86,9 +86,9 @@ for library in movies-1080:movies movies-4k:movies tv-1080:tvshows tv-4k:tvshows
 done
 api POST /Library/Refresh
 
-# 3 movies + 4 episodes, then the scan task back to idle (series ids are read last).
+# 6 movies + 4 episodes, then the scan task back to idle (series ids are read last).
 scan_done() {
-    [[ $(api GET "/Items?Recursive=true&IncludeItemTypes=Movie,Episode" | jq .TotalRecordCount) == 7 ]] &&
+    [[ $(api GET "/Items?Recursive=true&IncludeItemTypes=Movie,Episode" | jq .TotalRecordCount) == 10 ]] &&
         api GET /ScheduledTasks | jq -e '.[] | select(.Key == "RefreshLibrary") | .State == "Idle"'
 }
 wait_for 180 "the library scan" scan_done
@@ -105,12 +105,16 @@ played() { user_data "$1" Played; }
 dune_1080=$(item Movie /media/movies-1080/Dune)
 dune_4k=$(item Movie /media/movies-4k/Dune)
 arrival=$(item Movie /media/movies-1080/Arrival)
+heat_1080=$(item Movie /media/movies-1080/Heat)
+heat_4k=$(item Movie "/media/movies-4k/Heat (1995)")
+heat_extended=$(item Movie "/media/movies-4k/Heat Extended")
 ep1_1080=$(item Episode "/media/tv-1080/Breaking Bad (2008)/Season 01/Breaking Bad - S01E01")
 ep1_4k=$(item Episode "/media/tv-4k/Breaking Bad (2008)/Season 01/Breaking Bad - S01E01")
 ep2_1080=$(item Episode "/media/tv-1080/Breaking Bad (2008)/Season 01/Breaking Bad - S01E02")
 ep2_4k=$(item Episode "/media/tv-4k/Breaking Bad (2008)/Season 01/Breaking Bad - S01E02")
 
 api POST "/UserPlayedItems/$ep1_1080?userId=$user" >/dev/null
+api POST "/UserPlayedItems/$heat_1080?userId=$user" >/dev/null
 
 # --- Install the plugin and restart
 
@@ -163,6 +167,9 @@ task_done() { api GET "/ScheduledTasks/$task" | jq -e '.State == "Idle" and .Las
 wait_for 120 "the full sync task" task_done
 check "full sync: task completed" Completed "$(api GET "/ScheduledTasks/$task" | jq -r .LastExecutionResult.Status)"
 check "full sync: missing played state repaired" true "$(played "$ep1_4k")"
+check "full sync: ambiguous copy untouched" false "$(played "$heat_4k")"
+check "full sync: copy conflicting through it untouched" false "$(played "$heat_extended")"
+check "full sync: ambiguous copy reported" 1 "$(podman logs "$container" 2>&1 | grep -c 'Ambiguous copy not synced: Heat (')"
 
 # --- Reset clears only the synced fields
 

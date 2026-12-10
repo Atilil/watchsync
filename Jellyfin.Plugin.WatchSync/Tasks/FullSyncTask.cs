@@ -105,14 +105,12 @@ public class FullSyncTask : IScheduledTask
     }
 
     /// <summary>
-    /// Buckets every movie and episode by identity key, then joins the items each bucket
-    /// confirms with <see cref="MediaIdentity.AreSame"/> into groups of copies.
+    /// Groups every movie and episode outside the excluded libraries, and warns about each
+    /// ambiguous copy so the administrator can fix its metadata.
     /// </summary>
     private List<List<BaseItem>> FindCopyGroups(PluginConfiguration config, CancellationToken cancellationToken)
     {
         var excludedLibraries = config.ExcludedLibraryIds ?? new List<string>();
-        var movieProviders = MediaMatcher.MovieProviders(config);
-        var seriesProviders = MediaMatcher.SeriesProviders(config);
 
         var items = new List<BaseItem>();
         var facts = new List<MediaFacts>();
@@ -132,48 +130,40 @@ public class FullSyncTask : IScheduledTask
         }
 
         _logger.LogInformation("Full sync: {ItemCount} movie(s) and episode(s) loaded", items.Count);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var buckets = new Dictionary<string, List<int>>();
-        for (var i = 0; i < items.Count; i++)
+        var grouping = CopyGrouping.Build(
+            facts,
+            MediaMatcher.MovieProviders(config),
+            MediaMatcher.SeriesProviders(config),
+            config.UseTitleYearFallback);
+
+        foreach (var ambiguous in grouping.Ambiguous)
         {
-            foreach (var key in MediaIdentity.GetKeys(facts[i], movieProviders, seriesProviders, config.UseTitleYearFallback))
-            {
-                if (!buckets.TryGetValue(key, out var bucket))
-                {
-                    bucket = new List<int>();
-                    buckets[key] = bucket;
-                }
-
-                bucket.Add(i);
-            }
+            var item = items[ambiguous.Index];
+            _logger.LogWarning(
+                "Ambiguous copy not synced: {ItemName} ({ItemId}) in library {Library}, ids {Ids}, conflicting copies: {Conflicts}. Fix the provider ids of these copies.",
+                item.Name,
+                item.Id,
+                MediaMatcher.GetLibrary(item)?.Name ?? "unknown",
+                Describe(facts[ambiguous.Index]),
+                string.Join("; ", ambiguous.ConflictingWith.Select(i => $"{items[i].Name} ({items[i].Id}) {Describe(facts[i])}")));
         }
 
-        // Union-find: items confirmed as the same content end up with the same root.
-        var parent = Enumerable.Range(0, items.Count).ToArray();
-        int Root(int i) => parent[i] == i ? i : parent[i] = Root(parent[i]);
-
-        foreach (var bucket in buckets.Values.Where(b => b.Count > 1))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            for (var x = 0; x < bucket.Count; x++)
-            {
-                for (var y = x + 1; y < bucket.Count; y++)
-                {
-                    var (a, b) = (bucket[x], bucket[y]);
-                    if (Root(a) != Root(b)
-                        && MediaIdentity.AreSame(facts[a], facts[b], movieProviders, seriesProviders, config.UseTitleYearFallback))
-                    {
-                        parent[Root(a)] = Root(b);
-                    }
-                }
-            }
-        }
-
-        return Enumerable.Range(0, items.Count)
-            .GroupBy(Root)
-            .Where(g => g.Count() > 1)
-            .Select(g => g.Select(i => items[i]).ToList())
+        return grouping.Groups
+            .Select(group => group.Select(i => items[i]).ToList())
             .ToList();
+    }
+
+    /// <summary>The provider ids of a copy, plus its series ids for an episode, for the log.</summary>
+    private static string Describe(MediaFacts facts)
+    {
+        static string Ids(IReadOnlyDictionary<string, string>? ids)
+            => ids is null || ids.Count == 0 ? "none" : string.Join(", ", ids.Select(i => $"{i.Key}={i.Value}"));
+
+        return facts.Kind == MediaKind.Episode
+            ? $"[series {Ids(facts.SeriesProviderIds)}, S{facts.Season}E{facts.Episode}]"
+            : $"[{Ids(facts.ProviderIds)}]";
     }
 
     private int SyncUser(Jellyfin.Database.Implementations.Entities.User user, List<List<BaseItem>> groups, MergeOptions options)
