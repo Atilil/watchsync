@@ -115,8 +115,12 @@ public class WatchSyncService : IHostedService
         // Marking a copy as not played (TogglePlayed to not played) is Jellyfin's MarkUnplayed, which
         // wipes the play count, position and last played date. Merging would bring them back from the
         // other copies: reset the group instead. Only this event proves a reset: a never-watched item
-        // looks the same.
-        var isReset = e.SaveReason == UserDataSaveReason.TogglePlayed && e.UserData is { Played: false };
+        // looks the same. With the played state not synced, the unmark concerns this copy alone: merge,
+        // so it gets the group's play count and date back and the other copies stay as they are.
+        var fields = GroupSync.SyncedFieldsFrom(config);
+        var isReset = fields.Played
+            && e.SaveReason == UserDataSaveReason.TogglePlayed
+            && e.UserData is { Played: false };
 
         _logger.LogInformation(
             "{Reason}: {Operation} {ItemName} and {Count} other copy(ies)",
@@ -126,7 +130,6 @@ public class WatchSyncService : IHostedService
             group.Count - 1);
         try
         {
-            var fields = GroupSync.SyncedFieldsFrom(config);
             if (isReset)
             {
                 _groupSync.Reset(user, group, fields);

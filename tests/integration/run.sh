@@ -225,5 +225,20 @@ check "reset, play count not synced: other copy unplayed" false "$(played "$dune
 check "reset, play count not synced: other copy keeps its play count" 5 "$(user_data "$dune_4k" PlayCount)"
 api POST "/Plugins/$guid/Configuration" "$config"
 
+# --- Played state not synced: an unmark merges instead of resetting
+
+api POST "/Plugins/$guid/Configuration" "$(jq -c '.SyncWatchedStatus = false' <<<"$config")"
+api POST "/UserPlayedItems/$dune_1080?userId=$user" >/dev/null
+api POST "/UserPlayedItems/$dune_4k?userId=$user" >/dev/null
+api POST "/UserItems/$dune_4k/UserData?userId=$user" '{"PlayCount":7}' >/dev/null
+check "unmark, played not synced: both copies played 7 times before" "true 7 true 7" \
+    "$(played "$dune_1080") $(user_data "$dune_1080" PlayCount) $(played "$dune_4k") $(user_data "$dune_4k" PlayCount)"
+api DELETE "/UserPlayedItems/$dune_1080?userId=$user" >/dev/null
+check "unmark, played not synced: other copy stays played" true "$(played "$dune_4k")"
+check "unmark, played not synced: other copy keeps its play count" 7 "$(user_data "$dune_4k" PlayCount)"
+check "unmark, played not synced: unmarked copy stays unplayed" false "$(played "$dune_1080")"
+check "unmark, played not synced: unmarked copy gets the play count back" 7 "$(user_data "$dune_1080" PlayCount)"
+api POST "/Plugins/$guid/Configuration" "$config"
+
 ((failures == 0)) || exit 1
 echo "all passed"

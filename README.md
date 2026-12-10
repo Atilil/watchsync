@@ -37,7 +37,8 @@ date between them, in both directions.
 - **Live sync**: marking an item played or unplayed, finishing (or abandoning)
   playback, or an external tool writing user data (e.g. CrossWatch) updates
   every other copy. Marking a copy as not played resets every copy, clearing
-  only the data chosen for sync.
+  only the data chosen for sync; with watched status sync off, it changes that
+  copy only.
 - **Full sync task**: a scheduled task realigns all copies after the fact, for
   example after files were moved and Jellyfin reattached the history to one copy
   only. It merges history without losing any: played if any copy is played,
