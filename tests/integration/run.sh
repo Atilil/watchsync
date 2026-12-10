@@ -192,8 +192,11 @@ check "live, ambiguous copy played through: it is played" true "$(played "$heat_
 check "live, ambiguous copy played through: conflicting copy untouched" false "$(played "$heat_extended")"
 api DELETE "/UserPlayedItems/$heat_1080?userId=$user" >/dev/null
 check "live, neighbour reset: ambiguous copy untouched" true "$(played "$heat_4k")"
+# Merged with the played ambiguous copy, the progressed copy would turn played.
 api POST "/UserItems/$heat_extended/UserData?userId=$user" '{"PlaybackPositionTicks":20000000}' >/dev/null
-check "live, neighbour progress: ambiguous copy untouched" 0 "$(user_data "$heat_4k" PlaybackPositionTicks)"
+check "live, neighbour progress: ambiguous copy stays played" true "$(played "$heat_4k")"
+check "live, neighbour progress: not merged with the ambiguous copy" "false 20000000" \
+    "$(played "$heat_extended") $(user_data "$heat_extended" PlaybackPositionTicks)"
 check "live: ambiguous copy logged at debug" 1 \
     "$(podman logs "$container" 2>&1 | grep '\[DBG\]' | grep -c 'Live sync skipped, ambiguous copy: Heat (')"
 check "live: copy left alone by the ambiguity logged at debug" 1 \
