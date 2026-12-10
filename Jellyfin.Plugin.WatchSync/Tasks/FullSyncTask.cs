@@ -8,7 +8,6 @@ using Jellyfin.Plugin.WatchSync.Configuration;
 using Jellyfin.Plugin.WatchSync.Services;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
-using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
 
@@ -24,6 +23,7 @@ public class FullSyncTask : IScheduledTask
     private readonly IUserManager _userManager;
     private readonly IUserDataManager _userDataManager;
     private readonly ILogger<FullSyncTask> _logger;
+    private readonly GroupSync _groupSync;
 
     /// <summary>
     /// Initializes the full synchronization task.
@@ -38,6 +38,7 @@ public class FullSyncTask : IScheduledTask
         _userManager = userManager;
         _userDataManager = userDataManager;
         _logger = logger;
+        _groupSync = new GroupSync(libraryManager, userDataManager, logger);
     }
 
     /// <inheritdoc />
@@ -84,11 +85,7 @@ public class FullSyncTask : IScheduledTask
             .Where(u => !config.ExcludedUserIds.Contains(u.Id.ToString()))
             .ToList();
 
-        var options = new MergeOptions(
-            config.SyncWatchedStatus,
-            config.SyncPlaybackPosition,
-            config.SyncPlayCount,
-            config.SyncLastPlayedDate);
+        var options = GroupSync.OptionsFrom(config);
 
         var updated = 0;
         for (var u = 0; u < users.Count; u++)
@@ -186,50 +183,6 @@ public class FullSyncTask : IScheduledTask
             ? _userDataManager.GetUserDataBatch(allItems, user)
             : new Dictionary<Guid, UserItemData>();
 
-        var updated = 0;
-        foreach (var group in groups)
-        {
-            var data = group
-                .Select(item => batch.TryGetValue(item.Id, out var d) ? d : _userDataManager.GetUserData(user, item))
-                .ToList();
-            if (data.Any(d => d is null))
-            {
-                continue;
-            }
-
-            var current = group
-                .Select((item, i) => new CopyState(data[i]!.Played, data[i]!.PlayCount, data[i]!.PlaybackPositionTicks, data[i]!.LastPlayedDate, item.RunTimeTicks))
-                .ToList();
-            var merged = UserDataMerge.Merge(current, options);
-
-            for (var i = 0; i < group.Count; i++)
-            {
-                if (merged[i] == current[i])
-                {
-                    continue;
-                }
-
-                var target = data[i]!;
-                target.Played = merged[i].Played;
-                target.PlayCount = merged[i].PlayCount;
-                target.PlaybackPositionTicks = merged[i].PositionTicks;
-                target.LastPlayedDate = merged[i].LastPlayedDate;
-
-                // Save on the cached instance (see MediaMatcher.FindMatchingItems).
-                var item = _libraryManager.GetItemById(group[i].Id) ?? group[i];
-                SyncGuard.Run(() =>
-                    _userDataManager.SaveUserData(user, item, target, UserDataSaveReason.UpdateUserData, CancellationToken.None));
-                updated++;
-
-                _logger.LogInformation(
-                    "Full sync: {ItemName} updated for {UserName} (Played: {Played}, Position: {Position})",
-                    item.Name,
-                    user.Username,
-                    target.Played,
-                    target.PlaybackPositionTicks);
-            }
-        }
-
-        return updated;
+        return groups.Sum(group => _groupSync.Apply(user, group, options, batch));
     }
 }

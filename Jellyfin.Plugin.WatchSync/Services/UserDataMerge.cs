@@ -24,7 +24,7 @@ public sealed record CopyState(bool Played, int PlayCount, long PositionTicks, D
 public sealed record MergeOptions(bool Played = true, bool Position = true, bool PlayCount = true, bool LastPlayedDate = true);
 
 /// <summary>
-/// Merges the watch state of several copies of the same content (used by the full sync).
+/// Merges the watch state of several copies of the same content (used by live and full sync).
 /// Played if any copy is played, highest play count, latest date, and the resume position
 /// of the most recently played copy, scaled to each copy's runtime. Never loses history.
 /// </summary>

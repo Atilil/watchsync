@@ -31,7 +31,7 @@ public class WatchSyncService : IHostedService
     private readonly IUserDataManager _userDataManager;
     private readonly IUserManager _userManager;
     private readonly IMediaMatcher _mediaMatcher;
-    private readonly IConflictResolver _conflictResolver;
+    private readonly GroupSync _groupSync;
     private readonly ILogger<WatchSyncService> _logger;
 
     /// <summary>
@@ -40,14 +40,14 @@ public class WatchSyncService : IHostedService
     public WatchSyncService(
         IUserDataManager userDataManager,
         IUserManager userManager,
+        ILibraryManager libraryManager,
         IMediaMatcher mediaMatcher,
-        IConflictResolver conflictResolver,
         ILogger<WatchSyncService> logger)
     {
         _userDataManager = userDataManager;
         _userManager = userManager;
         _mediaMatcher = mediaMatcher;
-        _conflictResolver = conflictResolver;
+        _groupSync = new GroupSync(libraryManager, userDataManager, logger);
         _logger = logger;
     }
 
@@ -119,17 +119,23 @@ public class WatchSyncService : IHostedService
         // play count, position and last played date. Mirror that wipe instead of merging fields.
         // Only this event proves a reset: a never-watched item looks the same.
         var isUnmark = e.SaveReason == UserDataSaveReason.TogglePlayed && e.UserData is { Played: false };
-
-        foreach (var target in matches)
+        if (isUnmark)
         {
-            if (isUnmark)
+            foreach (var target in matches)
             {
                 ResetItem(e.Item, target, user);
             }
-            else
-            {
-                SyncToItem(e.Item, target, user);
-            }
+
+            return;
+        }
+
+        try
+        {
+            _groupSync.Apply(user, [e.Item, .. matches], GroupSync.OptionsFrom(config));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error syncing the copies of {ItemName}", e.Item.Name);
         }
     }
 
@@ -162,56 +168,5 @@ public class WatchSyncService : IHostedService
     {
         SyncGuard.Run(() =>
             _userDataManager.SaveUserData(user, target, data, UserDataSaveReason.UpdateUserData, CancellationToken.None));
-    }
-
-    private void SyncToItem(BaseItem source, BaseItem target, User user)
-    {
-        try
-        {
-            var syncData = _conflictResolver.ResolveSyncData(source, target, user);
-            if (!syncData.ShouldSync)
-            {
-                return;
-            }
-
-            var targetData = _userDataManager.GetUserData(user, target);
-            if (targetData is null)
-            {
-                return;
-            }
-
-            if (syncData.Played.HasValue)
-            {
-                targetData.Played = syncData.Played.Value;
-            }
-
-            if (syncData.PlaybackPositionTicks.HasValue)
-            {
-                targetData.PlaybackPositionTicks = syncData.PlaybackPositionTicks.Value;
-            }
-
-            if (syncData.PlayCount.HasValue)
-            {
-                targetData.PlayCount = syncData.PlayCount.Value;
-            }
-
-            if (syncData.LastPlayedDate.HasValue)
-            {
-                targetData.LastPlayedDate = syncData.LastPlayedDate;
-            }
-
-            Save(user, target, targetData);
-
-            _logger.LogInformation(
-                "Synced {SourceName} -> {TargetName} (Played: {Played}, Position: {Position})",
-                source.Name,
-                target.Name,
-                targetData.Played,
-                targetData.PlaybackPositionTicks);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error syncing to {TargetName}", target.Name);
-        }
     }
 }

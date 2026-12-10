@@ -142,6 +142,14 @@ api POST "/UserItems/$dune_1080/UserData?userId=$user" \
     '{"PlaybackPositionTicks":20000000,"LastPlayedDate":"2026-01-01T20:00:00Z"}' >/dev/null
 check "progress: other copy resumes at the same point" 20000000 "$(user_data "$dune_4k" PlaybackPositionTicks)"
 
+# A partial playback reported as not played must not undo the played state of the other copy.
+api POST "/UserPlayedItems/$dune_4k?userId=$user" >/dev/null
+api POST "/UserItems/$dune_1080/UserData?userId=$user" \
+    '{"Played":false,"PlaybackPositionTicks":30000000,"LastPlayedDate":"2026-01-02T20:00:00Z"}' >/dev/null
+check "merge: played copy stays played" true "$(played "$dune_4k")"
+check "merge: partially played copy becomes played" true "$(played "$dune_1080")"
+check "merge: resume point cleared once played" 0 "$(user_data "$dune_1080" PlaybackPositionTicks)"
+
 api POST "/UserPlayedItems/$ep2_1080?userId=$user" >/dev/null
 check "episode: same episode in the other library follows" true "$(played "$ep2_4k")"
 check "episode: other episode of the season untouched" false "$(played "$ep1_4k")"

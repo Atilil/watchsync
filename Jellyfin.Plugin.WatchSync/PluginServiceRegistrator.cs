@@ -16,7 +16,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddSingleton<IMediaMatcher, MediaMatcher>();
-        serviceCollection.AddSingleton<IConflictResolver, ConflictResolver>();
         serviceCollection.AddHostedService<WatchSyncService>();
         serviceCollection.AddSingleton<IScheduledTask, FullSyncTask>();
     }
