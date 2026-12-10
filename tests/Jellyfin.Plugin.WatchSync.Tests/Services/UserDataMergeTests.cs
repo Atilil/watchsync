@@ -95,6 +95,18 @@ public class UserDataMergeTests
     }
 
     [Fact]
+    public void PlayedNotSynced_UnplayedCopyKeepsItsResumePoint()
+    {
+        var played = new CopyState(true, 1, 0, March1, 100);
+        var inProgress = new CopyState(false, 0, 40, March3, 100);
+
+        var merged = UserDataMerge.Merge([played, inProgress], new SyncedFields(Played: false));
+
+        Assert.Equal(new CopyState(true, 1, 0, March3, 100), merged[0]);
+        Assert.Equal(new CopyState(false, 1, 40, March3, 100), merged[1]);
+    }
+
+    [Fact]
     public void IdenticalCopies_AreUnchanged()
     {
         var a = new CopyState(false, 0, 0, null, 100);

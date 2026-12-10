@@ -32,12 +32,17 @@ public static class UserDataMerge
             .OrderByDescending(c => c.LastPlayedDate ?? DateTime.MinValue)
             .FirstOrDefault();
 
-        return copies.Select(copy => copy with
+        return copies.Select(copy =>
         {
-            Played = fields.Played ? played : copy.Played,
-            PlayCount = fields.PlayCount ? playCount : copy.PlayCount,
-            LastPlayedDate = fields.LastPlayedDate ? lastPlayed : copy.LastPlayedDate,
-            PositionTicks = fields.Position ? Position(copy, resumeSource, played) : copy.PositionTicks
+            // A played copy has no resume point; with played state not synced, that is this copy's own state.
+            var copyPlayed = fields.Played ? played : copy.Played;
+            return copy with
+            {
+                Played = copyPlayed,
+                PlayCount = fields.PlayCount ? playCount : copy.PlayCount,
+                LastPlayedDate = fields.LastPlayedDate ? lastPlayed : copy.LastPlayedDate,
+                PositionTicks = fields.Position ? Position(copy, resumeSource, copyPlayed) : copy.PositionTicks
+            };
         }).ToList();
     }
 
@@ -61,9 +66,9 @@ public static class UserDataMerge
         }).ToList();
     }
 
-    private static long Position(CopyState copy, CopyState? resumeSource, bool played)
+    private static long Position(CopyState copy, CopyState? resumeSource, bool copyPlayed)
     {
-        if (played || resumeSource is null)
+        if (copyPlayed || resumeSource is null)
         {
             return 0;
         }
