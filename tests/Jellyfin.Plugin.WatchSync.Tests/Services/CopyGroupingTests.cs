@@ -77,6 +77,26 @@ public class CopyGroupingTests
     }
 
     [Fact]
+    public void DeadEndHangingOffALongChain_IsSetAsideToo()
+    {
+        // A-B-C-D as above, plus E linked only to B and F only to E. E and F lie on no path between
+        // A and D, but reach both through B, whose ids are in doubt: ADR 0001 leaves them untouched.
+        string[] providers = ["Tmdb", "Imdb", "Trakt", "Tvdb", "P5", "P6"];
+        var a = Movie(("Tmdb", "1"), ("Imdb", "tt-y"));
+        var b = Movie(("Tmdb", "1"), ("Trakt", "5"), ("P5", "e"));
+        var c = Movie(("Trakt", "5"), ("Tvdb", "7"));
+        var d = Movie(("Tvdb", "7"), ("Imdb", "tt-x"));
+        var e = Movie(("P5", "e"), ("P6", "f"));
+        var f = Movie(("P6", "f"));
+
+        var result = CopyGrouping.Build([a, b, c, d, e, f], providers);
+
+        Assert.Empty(result.Groups);
+        Assert.Equal([1, 2, 4, 5], result.Ambiguous.Select(x => x.Index));
+        Assert.All(result.Ambiguous, x => Assert.Equal([0, 3], x.ConflictingWith));
+    }
+
+    [Fact]
     public void CopyLinkedOnlyToOneSideOfAConflict_StaysGroupedWithIt()
     {
         // B is ambiguous (A and C disagree); D only links to C, so C and D still form a group.
