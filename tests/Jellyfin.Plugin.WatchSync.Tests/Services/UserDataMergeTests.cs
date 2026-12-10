@@ -16,6 +16,16 @@ public class UserDataMergeTests
         { new SyncedFields(LastPlayedDate: false), new CopyState(false, 0, 0, March3, 100) },
     };
 
+    // Each case: the disabled field differs between the copies, so a merge that ignored the
+    // setting would copy the other copy's value into the second one.
+    public static TheoryData<SyncedFields, CopyState, CopyState, CopyState> MergeWithOneDisabledField => new()
+    {
+        { new SyncedFields(Played: false), new CopyState(true, 0, 0, null, 100), new CopyState(false, 0, 0, null, 100), new CopyState(false, 0, 0, null, 100) },
+        { new SyncedFields(Position: false), new CopyState(false, 0, 40, March3, 100), new CopyState(false, 0, 0, null, 100), new CopyState(false, 0, 0, March3, 100) },
+        { new SyncedFields(PlayCount: false), new CopyState(false, 3, 0, null, 100), new CopyState(false, 1, 0, null, 100), new CopyState(false, 1, 0, null, 100) },
+        { new SyncedFields(LastPlayedDate: false), new CopyState(false, 0, 0, March3, 100), new CopyState(false, 0, 0, null, 100), new CopyState(false, 0, 0, null, 100) },
+    };
+
     [Fact]
     public void AfterMigration_HistoryIsCopiedToTheBlankCopy()
     {
@@ -73,6 +83,15 @@ public class UserDataMergeTests
 
         Assert.True(merged[1].Played);
         Assert.Equal(1, merged[1].PlayCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(MergeWithOneDisabledField))]
+    public void Merge_LeavesADisabledFieldPerCopy(SyncedFields fields, CopyState first, CopyState second, CopyState expectedSecond)
+    {
+        var merged = UserDataMerge.Merge([first, second], fields);
+
+        Assert.Equal(expectedSecond, merged[1]);
     }
 
     [Fact]
