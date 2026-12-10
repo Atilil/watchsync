@@ -57,6 +57,10 @@ check() { # DESCRIPTION EXPECTED ACTUAL
 # --- Server, first without the plugin, to set up a divergence only the full sync can repair
 
 mkdir -p "$work"/{config,cache}
+# Merged over logging.default.json (the image's config dir is /config/config): WatchSync's debug
+# lines are part of what the tests check.
+mkdir -p "$work/config/config"
+echo '{"Serilog":{"MinimumLevel":{"Override":{"Jellyfin.Plugin.WatchSync":"Debug"}}}}' >"$work/config/config/logging.json"
 "$root/tests/fixtures/media.sh" "$work/media"
 
 podman run -d --name "$container" --network none \
@@ -190,6 +194,10 @@ api DELETE "/UserPlayedItems/$heat_1080?userId=$user" >/dev/null
 check "live, neighbour reset: ambiguous copy untouched" true "$(played "$heat_4k")"
 api POST "/UserItems/$heat_extended/UserData?userId=$user" '{"PlaybackPositionTicks":20000000}' >/dev/null
 check "live, neighbour progress: ambiguous copy untouched" 0 "$(user_data "$heat_4k" PlaybackPositionTicks)"
+check "live: ambiguous copy logged at debug" 1 \
+    "$(podman logs "$container" 2>&1 | grep '\[DBG\]' | grep -c 'Live sync skipped, ambiguous copy: Heat (')"
+check "live: copy left alone by the ambiguity logged at debug" 1 \
+    "$(podman logs "$container" 2>&1 | grep '\[DBG\]' | grep -c 'Live sync skipped, no other copy of Heat Extended (')"
 
 # A live change on a real group, so the next full sync has something it could disagree with.
 api POST "/UserItems/$ep2_4k/UserData?userId=$user" '{"PlayCount":3}' >/dev/null
