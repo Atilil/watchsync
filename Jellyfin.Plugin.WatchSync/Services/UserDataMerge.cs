@@ -17,8 +17,9 @@ public static class UserDataMerge
     /// </summary>
     /// <param name="copies">The current state of every copy.</param>
     /// <param name="fields">Fields allowed to change.</param>
+    /// <param name="changed">Index of the copy whose change triggered the merge, if known.</param>
     /// <returns>The state each copy should have.</returns>
-    public static IReadOnlyList<CopyState> Merge(IReadOnlyList<CopyState> copies, SyncedFields? fields = null)
+    public static IReadOnlyList<CopyState> Merge(IReadOnlyList<CopyState> copies, SyncedFields? fields = null, int? changed = null)
     {
         fields ??= new SyncedFields();
 
@@ -26,26 +27,24 @@ public static class UserDataMerge
         var playCount = copies.Max(c => c.PlayCount);
         var lastPlayed = copies.Max(c => c.LastPlayedDate);
 
-        // Resume point: the most recently played unplayed copy, even at 0 (Jellyfin clears the position
-        // of a playback stopped near the start). Among equal dates, typically none, the furthest
-        // position wins, so a never-played copy does not clear one written without a date.
+        // Resume point: the most recently played copy's, played or not (a rewatch keeps a played copy's
+        // resume point), even at 0: finishing a copy clears it everywhere. Equal dates are common, as the
+        // date is synced and marking a copy played keeps it: the changed copy wins, then the furthest
+        // position, so a never-played copy does not clear one written without a date.
         var resumeSource = copies
-            .Where(c => !c.Played)
-            .OrderByDescending(c => c.LastPlayedDate ?? DateTime.MinValue)
-            .ThenByDescending(c => c.PositionTicks)
-            .FirstOrDefault();
+            .Select((c, i) => (Copy: c, Index: i))
+            .OrderByDescending(c => c.Copy.LastPlayedDate ?? DateTime.MinValue)
+            .ThenByDescending(c => c.Index == changed)
+            .ThenByDescending(c => c.Copy.PositionTicks)
+            .First()
+            .Copy;
 
-        return copies.Select(copy =>
+        return copies.Select(copy => copy with
         {
-            // A played copy has no resume point; with played state not synced, that is this copy's own state.
-            var copyPlayed = fields.Played ? played : copy.Played;
-            return copy with
-            {
-                Played = copyPlayed,
-                PlayCount = fields.PlayCount ? playCount : copy.PlayCount,
-                LastPlayedDate = fields.LastPlayedDate ? lastPlayed : copy.LastPlayedDate,
-                PositionTicks = fields.Position ? Position(copy, resumeSource, copyPlayed) : copy.PositionTicks
-            };
+            Played = fields.Played ? played : copy.Played,
+            PlayCount = fields.PlayCount ? playCount : copy.PlayCount,
+            LastPlayedDate = fields.LastPlayedDate ? lastPlayed : copy.LastPlayedDate,
+            PositionTicks = fields.Position ? Position(copy, resumeSource) : copy.PositionTicks
         }).ToList();
     }
 
@@ -69,13 +68,8 @@ public static class UserDataMerge
         }).ToList();
     }
 
-    private static long Position(CopyState copy, CopyState? resumeSource, bool copyPlayed)
+    private static long Position(CopyState copy, CopyState resumeSource)
     {
-        if (copyPlayed || resumeSource is null)
-        {
-            return 0;
-        }
-
         if (ReferenceEquals(copy, resumeSource))
         {
             return copy.PositionTicks;

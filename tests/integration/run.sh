@@ -150,13 +150,29 @@ api POST "/UserItems/$dune_1080/UserData?userId=$user" \
     '{"PlaybackPositionTicks":20000000,"LastPlayedDate":"2026-01-01T20:00:00Z"}' >/dev/null
 check "progress: other copy resumes at the same point" 20000000 "$(user_data "$dune_4k" PlaybackPositionTicks)"
 
-# A partial playback reported as not played must not undo the played state of the other copy.
+# Marking a copy played keeps its last played date, the same as the other copy's after the progress above.
 api POST "/UserPlayedItems/$dune_4k?userId=$user" >/dev/null
+check "mark played: resume point cleared on every copy" "0 0" \
+    "$(user_data "$dune_1080" PlaybackPositionTicks) $(user_data "$dune_4k" PlaybackPositionTicks)"
+
+# An external tool reporting a partial playback as not played must not undo the played state of the other copy.
 api POST "/UserItems/$dune_1080/UserData?userId=$user" \
     '{"Played":false,"PlaybackPositionTicks":30000000,"LastPlayedDate":"2026-01-02T20:00:00Z"}' >/dev/null
 check "merge: played copy stays played" true "$(played "$dune_4k")"
 check "merge: partially played copy becomes played" true "$(played "$dune_1080")"
-check "merge: resume point cleared once played" 0 "$(user_data "$dune_1080" PlaybackPositionTicks)"
+check "merge: resume point of the newer playback reaches the played copy" 30000000 \
+    "$(user_data "$dune_4k" PlaybackPositionTicks)"
+
+# A real partial rewatch of a played copy: Jellyfin keeps it played, with a resume point. Below
+# MinResumeDurationSeconds (300 s) any playback counts as finished, and the copies last 5 s.
+server_config=$(api GET /System/Configuration)
+api POST /System/Configuration "$(jq -c '.MinResumeDurationSeconds = 0' <<<"$server_config")"
+api POST /Sessions/Playing "{\"ItemId\":\"$dune_1080\",\"PositionTicks\":0}"
+api POST /Sessions/Playing/Stopped "{\"ItemId\":\"$dune_1080\",\"PositionTicks\":30000000}"
+api POST /System/Configuration "$server_config"
+check "rewatch: both copies stay played" "true true" "$(played "$dune_1080") $(played "$dune_4k")"
+check "rewatch: rewatched copy keeps its resume point" 30000000 "$(user_data "$dune_1080" PlaybackPositionTicks)"
+check "rewatch: other copy resumes at the same point" 30000000 "$(user_data "$dune_4k" PlaybackPositionTicks)"
 
 api POST "/UserPlayedItems/$ep2_1080?userId=$user" >/dev/null
 check "episode: same episode in the other library follows" true "$(played "$ep2_4k")"

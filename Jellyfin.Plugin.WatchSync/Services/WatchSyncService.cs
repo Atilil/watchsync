@@ -136,7 +136,7 @@ public class WatchSyncService : IHostedService
             }
             else
             {
-                _groupSync.Apply(user, group, fields);
+                _groupSync.Apply(user, group, fields, changed: e.Item);
             }
         }
         catch (Exception ex)

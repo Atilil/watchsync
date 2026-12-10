@@ -39,16 +39,39 @@ public class UserDataMergeTests
     }
 
     [Fact]
-    public void PlayedOnAnyCopy_WinsOverUnplayed_AndClearsResumePoints()
+    public void FinishedCopy_WinsOverUnplayed_AndClearsResumePoints()
     {
-        var played = new CopyState(true, 1, 0, March1, 100);
-        var inProgress = new CopyState(false, 0, 40, March3, 100);
+        var played = new CopyState(true, 1, 0, March3, 100);
+        var inProgress = new CopyState(false, 0, 40, March1, 100);
 
         var merged = UserDataMerge.Merge([played, inProgress]);
 
         Assert.All(merged, m => Assert.True(m.Played));
         Assert.All(merged, m => Assert.Equal(0, m.PositionTicks));
         Assert.All(merged, m => Assert.Equal(March3, m.LastPlayedDate));
+    }
+
+    [Fact]
+    public void Rewatch_OfAPlayedCopy_SyncsItsResumePoint()
+    {
+        var rewatched = new CopyState(true, 1, 40, March3, 100);
+        var played = new CopyState(true, 1, 0, March1, 100);
+
+        var merged = UserDataMerge.Merge([rewatched, played]);
+
+        Assert.All(merged, m => Assert.Equal(new CopyState(true, 1, 40, March3, 100), m));
+    }
+
+    [Fact]
+    public void MarkedPlayedWithoutANewDate_ChangedCopyClearsTheResumePoint()
+    {
+        // Marking a copy played keeps its last played date, here the same as the other copy's.
+        var inProgress = new CopyState(true, 1, 40, March3, 100);
+        var markedPlayed = new CopyState(true, 1, 0, March3, 100);
+
+        var merged = UserDataMerge.Merge([inProgress, markedPlayed], changed: 1);
+
+        Assert.All(merged, m => Assert.Equal(0, m.PositionTicks));
     }
 
     [Fact]
@@ -132,14 +155,14 @@ public class UserDataMergeTests
     }
 
     [Fact]
-    public void PlayedNotSynced_UnplayedCopyKeepsItsResumePoint()
+    public void PlayedNotSynced_ResumePointStillReachesThePlayedCopy()
     {
         var played = new CopyState(true, 1, 0, March1, 100);
         var inProgress = new CopyState(false, 0, 40, March3, 100);
 
         var merged = UserDataMerge.Merge([played, inProgress], new SyncedFields(Played: false));
 
-        Assert.Equal(new CopyState(true, 1, 0, March3, 100), merged[0]);
+        Assert.Equal(new CopyState(true, 1, 40, March3, 100), merged[0]);
         Assert.Equal(new CopyState(false, 1, 40, March3, 100), merged[1]);
     }
 

@@ -51,9 +51,18 @@ public class GroupSync
     /// <param name="group">The copies of one movie or episode.</param>
     /// <param name="fields">Fields the merge may change.</param>
     /// <param name="batch">User data already read for these copies; read in one batch when null.</param>
+    /// <param name="changed">The copy whose change triggered the sync, if known.</param>
     /// <returns>The number of copies written.</returns>
-    public int Apply(User user, IReadOnlyList<BaseItem> group, SyncedFields fields, IReadOnlyDictionary<Guid, UserItemData>? batch = null)
-        => Write(user, group, batch, current => UserDataMerge.Merge(current, fields));
+    public int Apply(
+        User user,
+        IReadOnlyList<BaseItem> group,
+        SyncedFields fields,
+        IReadOnlyDictionary<Guid, UserItemData>? batch = null,
+        BaseItem? changed = null)
+    {
+        var index = changed is null ? -1 : group.ToList().FindIndex(item => item.Id == changed.Id);
+        return Write(user, group, batch, current => UserDataMerge.Merge(current, fields, index < 0 ? null : index));
+    }
 
     /// <summary>
     /// Clears the group's synced fields and writes only the copies whose state changed.
