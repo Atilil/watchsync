@@ -19,5 +19,12 @@ description: |
 artifacts:
   - "Jellyfin.Plugin.WatchSync.dll"
 changelog: |
-  - Fix the other copy's item page still showing "not watched" after a sync,
-    until Jellyfin was restarted (the library view was already correct).
+  - Live sync merges the whole group like the full sync, instead of letting the
+    changed copy win: a partial playback no longer turns a played copy back to
+    not played.
+  - The resume point follows the latest playback, including a partial rewatch
+    of a played copy.
+  - Copies matching two copies with conflicting ids are left untouched and
+    reported in the log, so the wrong id can be fixed.
+  - Disabled fields stay per copy: a reset or a merge never changes them, and
+    with watched status sync off, marking a copy as not played affects only it.
