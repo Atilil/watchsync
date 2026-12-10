@@ -65,6 +65,21 @@ public class UserDataMergeTests
         Assert.Equal(80, merged[2].PositionTicks);
     }
 
+    [Theory]
+    [InlineData(null, 100L)]
+    [InlineData(0L, 100L)]
+    [InlineData(100L, null)]
+    [InlineData(100L, 0L)]
+    public void ResumePoint_WithAnUnknownRuntime_IsCopiedUnscaled(long? sourceRuntime, long? otherRuntime)
+    {
+        var inProgress = new CopyState(false, 0, 40, March3, sourceRuntime);
+        var other = new CopyState(false, 0, 0, null, otherRuntime);
+
+        var merged = UserDataMerge.Merge([inProgress, other]);
+
+        Assert.Equal(40, merged[1].PositionTicks);
+    }
+
     [Fact]
     public void ResumePoint_NewerCopyStoppedAtTheStart_ClearsTheOlderOne()
     {

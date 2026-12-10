@@ -38,6 +38,19 @@ public class CopyGroupingTests
     }
 
     [Fact]
+    public void Group_ListsItsCopiesInAscendingOrder()
+    {
+        // The middle copy comes last, so walking the links from A meets C before B.
+        var a = Movie(("Tmdb", "1"));
+        var b = Movie(("Imdb", "tt1"));
+        var c = Movie(("Tmdb", "1"), ("Imdb", "tt1"));
+
+        var result = CopyGrouping.Build([a, b, c]);
+
+        Assert.Equal([[0, 1, 2]], result.Groups);
+    }
+
+    [Fact]
     public void LongChainLeftAfterSettingCopiesAside_NeverReachesThroughThem()
     {
         // A, C and Y disagree pairwise on P2. B (A/C) and W (A/Y) are set aside first; then C-D-E-Y
@@ -94,6 +107,23 @@ public class CopyGroupingTests
         Assert.Empty(result.Groups);
         Assert.Equal([1, 2, 4, 5], result.Ambiguous.Select(x => x.Index));
         Assert.All(result.Ambiguous, x => Assert.Equal([0, 3], x.ConflictingWith));
+    }
+
+    [Fact]
+    public void CopyHangingOffAnEndOfALongChain_StaysGroupedWithThatEnd()
+    {
+        // A-B-C-D as above, plus E linked only to A: it reaches D only through A, so it is not in doubt.
+        string[] providers = ["Tmdb", "Imdb", "Trakt", "Tvdb", "P5"];
+        var a = Movie(("Tmdb", "1"), ("Imdb", "tt-y"), ("P5", "e"));
+        var b = Movie(("Tmdb", "1"), ("Trakt", "5"));
+        var c = Movie(("Trakt", "5"), ("Tvdb", "7"));
+        var d = Movie(("Tvdb", "7"), ("Imdb", "tt-x"));
+        var e = Movie(("P5", "e"));
+
+        var result = CopyGrouping.Build([a, b, c, d, e], providers);
+
+        Assert.Equal([[0, 4]], result.Groups);
+        Assert.Equal([1, 2], result.Ambiguous.Select(x => x.Index));
     }
 
     [Fact]
