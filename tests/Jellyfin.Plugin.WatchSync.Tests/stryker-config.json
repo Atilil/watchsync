@@ -7,6 +7,6 @@
     ],
     "test-runner": "mtp",
     "coverage-analysis": "perTest",
-    "reporters": ["html", "progress", "cleartext"]
+    "reporters": ["html", "json", "progress", "cleartext"]
   }
 }

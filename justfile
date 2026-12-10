@@ -27,6 +27,15 @@ mutation:
     dotnet tool restore
     cd tests/Jellyfin.Plugin.WatchSync.Tests && dotnet tool run dotnet-stryker --skip-version-check
 
+# List the surviving and uncovered mutants of the last `just mutation` run
+mutation-survivors:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    report=$(ls -d tests/Jellyfin.Plugin.WatchSync.Tests/StrykerOutput/*/reports/mutation-report.json | tail -1)
+    jq -r '.files | to_entries[] | (.key | split("/") | last) as $file | (.value.source | split("\n")) as $src
+      | .value.mutants | sort_by(.location.start.line)[] | select(.status == "Survived" or .status == "NoCoverage")
+      | "\($file):\(.location.start.line) \(.mutatorName) | \($src[.location.start.line - 1] | gsub("^\\s+|\\s+$"; ""))"' "$report"
+
 # Run every pre-commit check on the whole repo (same as CI)
 lint:
     pre-commit run --all-files --show-diff-on-failure
