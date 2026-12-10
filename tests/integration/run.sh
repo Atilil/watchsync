@@ -209,8 +209,10 @@ check "live, group: play count carried over" 3 "$(user_data "$ep2_1080" PlayCoun
 full_sync
 check "live then full sync: same state, nothing to update" 1 \
     "$(podman logs "$container" 2>&1 | grep 'Full sync completed' | tail -1 | grep -c ', 0 copy(ies) updated')"
-check "ambiguity warned once per full sync, never by live sync" 2 \
-    "$(podman logs "$container" 2>&1 | grep '\[WRN\]' | grep -c 'Heat')"
+check "ambiguity warned once per full sync" 2 \
+    "$(podman logs "$container" 2>&1 | grep '\[WRN\]' | grep -c 'Ambiguous copy not synced: Heat (')"
+check "live sync never warns about ambiguity" 0 \
+    "$(podman logs "$container" 2>&1 | grep '\[WRN\]' | grep -c 'Live sync skipped')"
 
 # --- Reset clears only the synced fields
 
