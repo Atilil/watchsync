@@ -12,3 +12,8 @@ Judgement rules for review. Mechanical rules are enforced by the build
   change.
 - Expected values come from the spec or a worked example, never recomputed
   the way the code computes them.
+- An integration scenario builds state through the API a real client uses
+  (`/Sessions/Playing` then `/Sessions/Playing/Stopped`, `/UserPlayedItems`),
+  so Jellyfin can actually produce that state. `POST /UserItems/{id}/UserData`
+  is for scenarios about an external tool writing user data, and the
+  scenario's comment says so.
