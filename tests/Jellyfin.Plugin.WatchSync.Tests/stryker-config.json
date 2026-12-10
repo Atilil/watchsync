@@ -1,0 +1,12 @@
+{
+  "stryker-config": {
+    "project": "Jellyfin.Plugin.WatchSync.csproj",
+    "mutate": [
+      "**/Services/CopyGrouping.cs",
+      "**/Services/UserDataMerge.cs"
+    ],
+    "test-runner": "mtp",
+    "coverage-analysis": "perTest",
+    "reporters": ["html", "progress", "cleartext"]
+  }
+}
