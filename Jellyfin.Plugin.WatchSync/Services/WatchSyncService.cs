@@ -126,14 +126,14 @@ public class WatchSyncService : IHostedService
             group.Count - 1);
         try
         {
-            var options = GroupSync.OptionsFrom(config);
+            var fields = GroupSync.SyncedFieldsFrom(config);
             if (isReset)
             {
-                _groupSync.Reset(user, group, options);
+                _groupSync.Reset(user, group, fields);
             }
             else
             {
-                _groupSync.Apply(user, group, options);
+                _groupSync.Apply(user, group, fields);
             }
         }
         catch (Exception ex)

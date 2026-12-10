@@ -16,11 +16,11 @@ public static class UserDataMerge
     /// Computes the merged state of each copy, in the same order as <paramref name="copies"/>.
     /// </summary>
     /// <param name="copies">The current state of every copy.</param>
-    /// <param name="options">Fields allowed to change.</param>
+    /// <param name="fields">Fields allowed to change.</param>
     /// <returns>The state each copy should have.</returns>
-    public static IReadOnlyList<CopyState> Merge(IReadOnlyList<CopyState> copies, MergeOptions? options = null)
+    public static IReadOnlyList<CopyState> Merge(IReadOnlyList<CopyState> copies, SyncedFields? fields = null)
     {
-        options ??= new MergeOptions();
+        fields ??= new SyncedFields();
 
         var played = copies.Any(c => c.Played);
         var playCount = copies.Max(c => c.PlayCount);
@@ -34,10 +34,10 @@ public static class UserDataMerge
 
         return copies.Select(copy => copy with
         {
-            Played = options.Played ? played : copy.Played,
-            PlayCount = options.PlayCount ? playCount : copy.PlayCount,
-            LastPlayedDate = options.LastPlayedDate ? lastPlayed : copy.LastPlayedDate,
-            PositionTicks = options.Position ? Position(copy, resumeSource, played) : copy.PositionTicks
+            Played = fields.Played ? played : copy.Played,
+            PlayCount = fields.PlayCount ? playCount : copy.PlayCount,
+            LastPlayedDate = fields.LastPlayedDate ? lastPlayed : copy.LastPlayedDate,
+            PositionTicks = fields.Position ? Position(copy, resumeSource, played) : copy.PositionTicks
         }).ToList();
     }
 
@@ -46,18 +46,18 @@ public static class UserDataMerge
     /// Mirrors Jellyfin's "mark as not played"; disabled fields keep each copy's own value.
     /// </summary>
     /// <param name="copies">The current state of every copy.</param>
-    /// <param name="options">Fields allowed to change.</param>
+    /// <param name="fields">Fields allowed to change.</param>
     /// <returns>The state each copy should have.</returns>
-    public static IReadOnlyList<CopyState> Reset(IReadOnlyList<CopyState> copies, MergeOptions? options = null)
+    public static IReadOnlyList<CopyState> Reset(IReadOnlyList<CopyState> copies, SyncedFields? fields = null)
     {
-        options ??= new MergeOptions();
+        fields ??= new SyncedFields();
 
         return copies.Select(copy => copy with
         {
-            Played = options.Played ? false : copy.Played,
-            PlayCount = options.PlayCount ? 0 : copy.PlayCount,
-            LastPlayedDate = options.LastPlayedDate ? null : copy.LastPlayedDate,
-            PositionTicks = options.Position ? 0 : copy.PositionTicks
+            Played = fields.Played ? false : copy.Played,
+            PlayCount = fields.PlayCount ? 0 : copy.PlayCount,
+            LastPlayedDate = fields.LastPlayedDate ? null : copy.LastPlayedDate,
+            PositionTicks = fields.Position ? 0 : copy.PositionTicks
         }).ToList();
     }
 

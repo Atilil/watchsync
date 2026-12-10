@@ -89,13 +89,13 @@ public class FullSyncTask : IScheduledTask
             .Where(u => !config.ExcludedUserIds.Contains(u.Id.ToString()))
             .ToList();
 
-        var options = GroupSync.OptionsFrom(config);
+        var fields = GroupSync.SyncedFieldsFrom(config);
 
         var updated = 0;
         for (var u = 0; u < users.Count; u++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            updated += SyncUser(users[u], groups, options);
+            updated += SyncUser(users[u], groups, fields);
             progress.Report(20 + (80.0 * (u + 1) / users.Count));
         }
 
@@ -159,13 +159,13 @@ public class FullSyncTask : IScheduledTask
             .ToList();
     }
 
-    private int SyncUser(Jellyfin.Database.Implementations.Entities.User user, List<List<BaseItem>> groups, MergeOptions options)
+    private int SyncUser(Jellyfin.Database.Implementations.Entities.User user, List<List<BaseItem>> groups, SyncedFields fields)
     {
         var allItems = groups.SelectMany(g => g).ToList();
         var batch = allItems.Count > 0
             ? _userDataManager.GetUserDataBatch(allItems, user)
             : new Dictionary<Guid, UserItemData>();
 
-        return groups.Sum(group => _groupSync.Apply(user, group, options, batch));
+        return groups.Sum(group => _groupSync.Apply(user, group, fields, batch));
     }
 }

@@ -8,12 +8,12 @@ public class UserDataMergeTests
     private static readonly DateTime March1 = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime March3 = new(2026, 3, 3, 0, 0, 0, DateTimeKind.Utc);
 
-    public static TheoryData<MergeOptions, CopyState> OneDisabledField => new()
+    public static TheoryData<SyncedFields, CopyState> OneDisabledField => new()
     {
-        { new MergeOptions(Played: false), new CopyState(true, 0, 0, null, 100) },
-        { new MergeOptions(Position: false), new CopyState(false, 0, 40, null, 100) },
-        { new MergeOptions(PlayCount: false), new CopyState(false, 3, 0, null, 100) },
-        { new MergeOptions(LastPlayedDate: false), new CopyState(false, 0, 0, March3, 100) },
+        { new SyncedFields(Played: false), new CopyState(true, 0, 0, null, 100) },
+        { new SyncedFields(Position: false), new CopyState(false, 0, 40, null, 100) },
+        { new SyncedFields(PlayCount: false), new CopyState(false, 3, 0, null, 100) },
+        { new SyncedFields(LastPlayedDate: false), new CopyState(false, 0, 0, March3, 100) },
     };
 
     [Fact]
@@ -69,7 +69,7 @@ public class UserDataMergeTests
         var a = new CopyState(true, 3, 0, March1, 100);
         var b = new CopyState(false, 1, 0, null, 100);
 
-        var merged = UserDataMerge.Merge([a, b], new MergeOptions(PlayCount: false));
+        var merged = UserDataMerge.Merge([a, b], new SyncedFields(PlayCount: false));
 
         Assert.True(merged[1].Played);
         Assert.Equal(1, merged[1].PlayCount);
@@ -99,11 +99,11 @@ public class UserDataMergeTests
 
     [Theory]
     [MemberData(nameof(OneDisabledField))]
-    public void Reset_LeavesADisabledFieldIntact(MergeOptions options, CopyState expected)
+    public void Reset_LeavesADisabledFieldIntact(SyncedFields fields, CopyState expected)
     {
         var watched = new CopyState(true, 3, 40, March3, 100);
 
-        var reset = UserDataMerge.Reset([watched], options)[0];
+        var reset = UserDataMerge.Reset([watched], fields)[0];
 
         Assert.Equal(expected, reset);
     }

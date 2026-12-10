@@ -7,4 +7,4 @@ namespace Jellyfin.Plugin.WatchSync.Services;
 /// <param name="Position">Sync the resume position.</param>
 /// <param name="PlayCount">Sync the play count.</param>
 /// <param name="LastPlayedDate">Sync the last played date.</param>
-public sealed record MergeOptions(bool Played = true, bool Position = true, bool PlayCount = true, bool LastPlayedDate = true);
+public sealed record SyncedFields(bool Played = true, bool Position = true, bool PlayCount = true, bool LastPlayedDate = true);

@@ -37,8 +37,8 @@ public class GroupSync
     /// The fields the administrator chose to sync.
     /// </summary>
     /// <param name="config">Plugin configuration.</param>
-    /// <returns>The merge options matching the configuration.</returns>
-    public static MergeOptions OptionsFrom(PluginConfiguration config) => new(
+    /// <returns>The merge fields matching the configuration.</returns>
+    public static SyncedFields SyncedFieldsFrom(PluginConfiguration config) => new(
         config.SyncWatchedStatus,
         config.SyncPlaybackPosition,
         config.SyncPlayCount,
@@ -49,21 +49,21 @@ public class GroupSync
     /// </summary>
     /// <param name="user">The user whose watch state is synced.</param>
     /// <param name="group">The copies of one movie or episode.</param>
-    /// <param name="options">Fields the merge may change.</param>
+    /// <param name="fields">Fields the merge may change.</param>
     /// <param name="batch">User data already read for these copies; read in one batch when null.</param>
     /// <returns>The number of copies written.</returns>
-    public int Apply(User user, IReadOnlyList<BaseItem> group, MergeOptions options, IReadOnlyDictionary<Guid, UserItemData>? batch = null)
-        => Write(user, group, batch, current => UserDataMerge.Merge(current, options));
+    public int Apply(User user, IReadOnlyList<BaseItem> group, SyncedFields fields, IReadOnlyDictionary<Guid, UserItemData>? batch = null)
+        => Write(user, group, batch, current => UserDataMerge.Merge(current, fields));
 
     /// <summary>
     /// Clears the group's synced fields and writes only the copies whose state changed.
     /// </summary>
     /// <param name="user">The user whose watch state is reset.</param>
     /// <param name="group">The copies of one movie or episode.</param>
-    /// <param name="options">Fields the reset may clear.</param>
+    /// <param name="fields">Fields the reset may clear.</param>
     /// <returns>The number of copies written.</returns>
-    public int Reset(User user, IReadOnlyList<BaseItem> group, MergeOptions options)
-        => Write(user, group, null, current => UserDataMerge.Reset(current, options));
+    public int Reset(User user, IReadOnlyList<BaseItem> group, SyncedFields fields)
+        => Write(user, group, null, current => UserDataMerge.Reset(current, fields));
 
     private int Write(
         User user,
