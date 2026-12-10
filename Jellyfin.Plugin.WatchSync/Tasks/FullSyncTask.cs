@@ -26,8 +26,12 @@ public class FullSyncTask : IScheduledTask
     private readonly GroupSync _groupSync;
 
     /// <summary>
-    /// Initializes the full synchronization task.
+    /// Initializes a new instance of the <see cref="FullSyncTask"/> class.
     /// </summary>
+    /// <param name="libraryManager">Jellyfin library manager.</param>
+    /// <param name="userManager">Jellyfin user manager.</param>
+    /// <param name="userDataManager">Jellyfin user data manager.</param>
+    /// <param name="logger">Logger.</param>
     public FullSyncTask(
         ILibraryManager libraryManager,
         IUserManager userManager,

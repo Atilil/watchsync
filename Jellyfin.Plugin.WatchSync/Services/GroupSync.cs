@@ -21,7 +21,7 @@ public class GroupSync
     private readonly ILogger _logger;
 
     /// <summary>
-    /// Initializes the group synchronizer.
+    /// Initializes a new instance of the <see cref="GroupSync"/> class.
     /// </summary>
     /// <param name="libraryManager">Jellyfin library manager.</param>
     /// <param name="userDataManager">Jellyfin user data manager.</param>

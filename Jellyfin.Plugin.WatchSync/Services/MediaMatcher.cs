@@ -22,7 +22,7 @@ public class MediaMatcher : IMediaMatcher
     private readonly ILogger<MediaMatcher> _logger;
 
     /// <summary>
-    /// Initializes the matching service.
+    /// Initializes a new instance of the <see cref="MediaMatcher"/> class.
     /// </summary>
     /// <param name="libraryManager">Jellyfin library manager.</param>
     /// <param name="logger">Logger.</param>

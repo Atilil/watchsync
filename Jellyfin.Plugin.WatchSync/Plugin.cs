@@ -19,12 +19,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public static readonly Guid PluginId = new("aa4fe598-07fd-41b5-bf1d-65abab9980db");
 
     /// <summary>
-    /// Singleton instance of the plugin.
-    /// </summary>
-    public static Plugin? Instance { get; private set; }
-
-    /// <summary>
-    /// Initializes a new instance of the plugin.
+    /// Initializes a new instance of the <see cref="Plugin"/> class.
     /// </summary>
     /// <param name="applicationPaths">Application paths.</param>
     /// <param name="xmlSerializer">XML serializer.</param>
@@ -33,6 +28,11 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     {
         Instance = this;
     }
+
+    /// <summary>
+    /// Gets the running instance of the plugin.
+    /// </summary>
+    public static Plugin? Instance { get; private set; }
 
     /// <inheritdoc />
     public override string Name => "WatchSync";

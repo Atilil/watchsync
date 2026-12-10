@@ -33,8 +33,13 @@ public class WatchSyncService : IHostedService
     private readonly ILogger<WatchSyncService> _logger;
 
     /// <summary>
-    /// Initializes the synchronization service.
+    /// Initializes a new instance of the <see cref="WatchSyncService"/> class.
     /// </summary>
+    /// <param name="userDataManager">Jellyfin user data manager.</param>
+    /// <param name="userManager">Jellyfin user manager.</param>
+    /// <param name="libraryManager">Jellyfin library manager.</param>
+    /// <param name="mediaMatcher">Finds the group of copies of a changed item.</param>
+    /// <param name="logger">Logger.</param>
     public WatchSyncService(
         IUserDataManager userDataManager,
         IUserManager userManager,

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using MediaBrowser.Model.Plugins;
 
 namespace Jellyfin.Plugin.WatchSync.Configuration;
@@ -9,7 +10,7 @@ namespace Jellyfin.Plugin.WatchSync.Configuration;
 public class PluginConfiguration : BasePluginConfiguration
 {
     /// <summary>
-    /// Initializes a new instance of the configuration with default values.
+    /// Initializes a new instance of the <see cref="PluginConfiguration"/> class.
     /// </summary>
     public PluginConfiguration()
     {
@@ -74,10 +75,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>
     /// Gets or sets the list of library IDs excluded from synchronization.
     /// </summary>
+    [SuppressMessage("Design", "CA1002:Do not expose generic lists", Justification = "Bound by Jellyfin's XML configuration serializer.")]
+    [SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Bound by Jellyfin's XML configuration serializer.")]
     public List<string> ExcludedLibraryIds { get; set; }
 
     /// <summary>
     /// Gets or sets the list of user IDs excluded from synchronization.
     /// </summary>
+    [SuppressMessage("Design", "CA1002:Do not expose generic lists", Justification = "Bound by Jellyfin's XML configuration serializer.")]
+    [SuppressMessage("Usage", "CA2227:Collection properties should be read only", Justification = "Bound by Jellyfin's XML configuration serializer.")]
     public List<string> ExcludedUserIds { get; set; }
 }

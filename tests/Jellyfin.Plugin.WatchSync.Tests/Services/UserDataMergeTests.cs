@@ -1,3 +1,4 @@
+using System;
 using Jellyfin.Plugin.WatchSync.Services;
 
 namespace Jellyfin.Plugin.WatchSync.Tests.Services;

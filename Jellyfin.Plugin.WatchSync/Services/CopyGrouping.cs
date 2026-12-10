@@ -3,16 +3,6 @@ using System.Linq;
 
 namespace Jellyfin.Plugin.WatchSync.Services;
 
-/// <summary>A copy left out of every group, with the copies it conflicts through.</summary>
-/// <param name="Index">Position of the ambiguous copy in the input.</param>
-/// <param name="ConflictingWith">Positions of the copies that disagree with each other and that this copy links.</param>
-public sealed record AmbiguousCopy(int Index, IReadOnlyList<int> ConflictingWith);
-
-/// <summary>The outcome of grouping: groups of 2+ copies, and the ambiguous copies.</summary>
-/// <param name="Groups">Positions of the copies of each group, ascending.</param>
-/// <param name="Ambiguous">Copies that belong to no group, ascending by position.</param>
-public sealed record CopyGroups(IReadOnlyList<IReadOnlyList<int>> Groups, IReadOnlyList<AmbiguousCopy> Ambiguous);
-
 /// <summary>
 /// Builds the groups of copies whose watch state is synced. Copies are linked when they satisfy
 /// <see cref="MediaIdentity.AreSame"/>; a set of linked copies is a group unless two of its copies

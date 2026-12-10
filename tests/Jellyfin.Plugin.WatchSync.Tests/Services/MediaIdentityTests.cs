@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Jellyfin.Plugin.WatchSync.Services;
 
 namespace Jellyfin.Plugin.WatchSync.Tests.Services;
@@ -268,7 +271,6 @@ public class MediaIdentityTests
 
     private static MediaFacts TitledMovie(string title, int? year, params (string Provider, string Id)[] ids)
         => new(MediaKind.Movie, Ids(ids), Title: title, Year: year);
-
 
     private static MediaFacts Movie(params (string Provider, string Id)[] ids)
         => new(MediaKind.Movie, Ids(ids));

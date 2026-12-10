@@ -1,4 +1,3 @@
-using System;
 using System.Text.RegularExpressions;
 
 namespace Jellyfin.Plugin.WatchSync.Utils;
@@ -11,6 +10,7 @@ public static class TitleUtils
     private static readonly Regex QualityTags = new(
         @"\b(4k|uhd|hdr|dolby vision|dv|2160p|1080p|720p)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     /// <summary>
     /// Normalizes a title by removing quality indicators (4K, UHD, etc.)
     /// to allow comparison between different versions of the same media.
@@ -25,7 +25,7 @@ public static class TitleUtils
         }
 
         // Remove common quality indicators
-        var normalized = QualityTags.Replace(title, "").ToLowerInvariant();
+        var normalized = QualityTags.Replace(title, string.Empty).ToLowerInvariant();
 
         // Remove empty parentheses or brackets
         normalized = Regex.Replace(normalized, @"\s*[\[\(]\s*[\]\)]\s*", " ");

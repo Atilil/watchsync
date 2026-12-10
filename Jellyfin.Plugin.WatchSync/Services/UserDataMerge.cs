@@ -5,25 +5,6 @@ using System.Linq;
 namespace Jellyfin.Plugin.WatchSync.Services;
 
 /// <summary>
-/// Watch state of one copy, free of Jellyfin types so the merge can be unit-tested.
-/// </summary>
-/// <param name="Played">Whether the copy is marked played.</param>
-/// <param name="PlayCount">How many times it was played.</param>
-/// <param name="PositionTicks">Resume position.</param>
-/// <param name="LastPlayedDate">When it was last played.</param>
-/// <param name="RuntimeTicks">Duration of this copy, used to carry the resume position across copies.</param>
-public sealed record CopyState(bool Played, int PlayCount, long PositionTicks, DateTime? LastPlayedDate, long? RuntimeTicks);
-
-/// <summary>
-/// The synced fields: which fields a merge or a reset may change; the others keep each copy's own value.
-/// </summary>
-/// <param name="Played">Sync the played flag.</param>
-/// <param name="Position">Sync the resume position.</param>
-/// <param name="PlayCount">Sync the play count.</param>
-/// <param name="LastPlayedDate">Sync the last played date.</param>
-public sealed record MergeOptions(bool Played = true, bool Position = true, bool PlayCount = true, bool LastPlayedDate = true);
-
-/// <summary>
 /// Combines the watch state of several copies of the same content (used by live and full sync).
 /// The merge rule never loses history: played if any copy is played, highest play count, latest
 /// date, and the resume position of the most recently played copy, scaled to each copy's runtime.

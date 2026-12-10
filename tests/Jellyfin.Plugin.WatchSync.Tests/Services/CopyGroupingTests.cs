@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Jellyfin.Plugin.WatchSync.Services;
 
 namespace Jellyfin.Plugin.WatchSync.Tests.Services;
