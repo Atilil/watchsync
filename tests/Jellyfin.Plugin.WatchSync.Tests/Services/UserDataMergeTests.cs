@@ -66,6 +66,28 @@ public class UserDataMergeTests
     }
 
     [Fact]
+    public void ResumePoint_NewerCopyStoppedAtTheStart_ClearsTheOlderOne()
+    {
+        var older = new CopyState(false, 0, 40, March1, 100);
+        var newerAtStart = new CopyState(false, 0, 0, March3, 100);
+
+        var merged = UserDataMerge.Merge([older, newerAtStart]);
+
+        Assert.All(merged, m => Assert.Equal(0, m.PositionTicks));
+    }
+
+    [Fact]
+    public void ResumePoint_NeverPlayedCopy_DoesNotClearAnUndatedOne()
+    {
+        var neverPlayed = new CopyState(false, 0, 0, null, 100);
+        var undatedInProgress = new CopyState(false, 0, 40, null, 100);
+
+        var merged = UserDataMerge.Merge([neverPlayed, undatedInProgress]);
+
+        Assert.All(merged, m => Assert.Equal(40, m.PositionTicks));
+    }
+
+    [Fact]
     public void PlayCount_TakesTheHighest()
     {
         var merged = UserDataMerge.Merge([new CopyState(true, 3, 0, March1, 100), new CopyState(true, 1, 0, March1, 100)]);

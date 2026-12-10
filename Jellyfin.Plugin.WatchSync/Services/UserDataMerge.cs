@@ -26,10 +26,13 @@ public static class UserDataMerge
         var playCount = copies.Max(c => c.PlayCount);
         var lastPlayed = copies.Max(c => c.LastPlayedDate);
 
-        // Resume point: the most recently played copy that has one.
+        // Resume point: the most recently played unplayed copy, even at 0 (Jellyfin clears the position
+        // of a playback stopped near the start). Among equal dates, typically none, the furthest
+        // position wins, so a never-played copy does not clear one written without a date.
         var resumeSource = copies
-            .Where(c => !c.Played && c.PositionTicks > 0)
+            .Where(c => !c.Played)
             .OrderByDescending(c => c.LastPlayedDate ?? DateTime.MinValue)
+            .ThenByDescending(c => c.PositionTicks)
             .FirstOrDefault();
 
         return copies.Select(copy =>
