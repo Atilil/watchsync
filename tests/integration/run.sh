@@ -164,5 +164,16 @@ wait_for 120 "the full sync task" task_done
 check "full sync: task completed" Completed "$(api GET "/ScheduledTasks/$task" | jq -r .LastExecutionResult.Status)"
 check "full sync: missing played state repaired" true "$(played "$ep1_4k")"
 
+# --- Reset clears only the synced fields
+
+config=$(api GET "/Plugins/$guid/Configuration")
+api POST "/Plugins/$guid/Configuration" "$(jq -c '.SyncPlayCount = false' <<<"$config")"
+api POST "/UserPlayedItems/$dune_1080?userId=$user" >/dev/null
+api POST "/UserItems/$dune_4k/UserData?userId=$user" '{"PlayCount":5}' >/dev/null
+api DELETE "/UserPlayedItems/$dune_1080?userId=$user" >/dev/null
+check "reset, play count not synced: other copy unplayed" false "$(played "$dune_4k")"
+check "reset, play count not synced: other copy keeps its play count" 5 "$(user_data "$dune_4k" PlayCount)"
+api POST "/Plugins/$guid/Configuration" "$config"
+
 ((failures == 0)) || exit 1
 echo "all passed"

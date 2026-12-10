@@ -9,9 +9,9 @@
 - [Compatibility](#compatibility)
 - [Features](#features)
 - [How copies are matched](#how-copies-are-matched)
-  - [Known limitation](#known-limitation)
 - [Installation](#installation)
 - [Configuration](#configuration)
+- [Known limitations](#known-limitations)
 - [Contributing](#contributing)
 
 <!--toc:end-->
@@ -36,7 +36,8 @@ date between them, in both directions.
 
 - **Live sync**: marking an item played or unplayed, finishing (or abandoning)
   playback, or an external tool writing user data (e.g. CrossWatch) updates
-  every other copy.
+  every other copy. Marking a copy as not played resets every copy, clearing
+  only the data chosen for sync.
 - **Full sync task**: a scheduled task realigns all copies after the fact, for
   example after files were moved and Jellyfin reattached the history to one copy
   only. It merges history without losing any: played if any copy is played,
@@ -60,13 +61,6 @@ cannot decide (no id present on both copies), match by title, ignoring quality
 tags such as "4K" or "1080p", and release year. It never overrides conflicting
 ids.
 
-### Known limitation
-
-Libraries using different episode orderings (e.g. TVDB seasons vs AniDB or
-absolute numbering, common for anime) number the same episode differently, so
-those episodes are not matched. Nothing is synced rather than syncing the wrong
-episode.
-
 ## Installation
 
 1. In the Jellyfin dashboard, add this plugin repository:
@@ -89,6 +83,18 @@ The settings are on the plugin page in the Jellyfin dashboard:
 
 The full sync task is listed as **WatchSync Full Synchronization** in the
 scheduled tasks, where it can be run manually or rescheduled.
+
+## Known limitations
+
+- **Different episode orderings**: libraries using different episode orderings
+  (e.g. TVDB seasons vs AniDB or absolute numbering, common for anime) number
+  the same episode differently, so those episodes never sync. Nothing is synced
+  rather than syncing the wrong episode.
+- **Resets while the plugin is disabled**: the full sync task never loses
+  history, so a copy marked as not played while synchronization was disabled
+  (or the plugin not installed) gets its watched state back from the other
+  copies at the next full sync. Mark copies as not played while
+  synchronization is enabled.
 
 ## Contributing
 

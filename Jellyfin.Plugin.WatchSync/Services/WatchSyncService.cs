@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Jellyfin.Database.Implementations.Entities;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
@@ -109,64 +108,34 @@ public class WatchSyncService : IHostedService
             return;
         }
 
+        // Marking a copy as not played (TogglePlayed to not played) is Jellyfin's MarkUnplayed, which
+        // wipes the play count, position and last played date. Merging would bring them back from the
+        // other copies: reset the group instead. Only this event proves a reset: a never-watched item
+        // looks the same.
+        var isReset = e.SaveReason == UserDataSaveReason.TogglePlayed && e.UserData is { Played: false };
+
         _logger.LogInformation(
-            "{Reason}: syncing {ItemName} to {Count} copy(ies)",
+            "{Reason}: {Operation} {ItemName} and {Count} other copy(ies)",
             e.SaveReason,
+            isReset ? "resetting" : "syncing",
             e.Item.Name,
             matches.Count);
-
-        // Un-marking an item (TogglePlayed to unplayed) is Jellyfin's MarkUnplayed, which wipes the
-        // play count, position and last played date. Mirror that wipe instead of merging fields.
-        // Only this event proves a reset: a never-watched item looks the same.
-        var isUnmark = e.SaveReason == UserDataSaveReason.TogglePlayed && e.UserData is { Played: false };
-        if (isUnmark)
-        {
-            foreach (var target in matches)
-            {
-                ResetItem(e.Item, target, user);
-            }
-
-            return;
-        }
-
         try
         {
-            _groupSync.Apply(user, [e.Item, .. matches], GroupSync.OptionsFrom(config));
+            BaseItem[] group = [e.Item, .. matches];
+            var options = GroupSync.OptionsFrom(config);
+            if (isReset)
+            {
+                _groupSync.Reset(user, group, options);
+            }
+            else
+            {
+                _groupSync.Apply(user, group, options);
+            }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error syncing the copies of {ItemName}", e.Item.Name);
         }
-    }
-
-    private void ResetItem(BaseItem source, BaseItem target, User user)
-    {
-        try
-        {
-            var targetData = _userDataManager.GetUserData(user, target);
-            if (targetData is null
-                || (!targetData.Played && targetData.PlayCount == 0 && targetData.PlaybackPositionTicks == 0 && targetData.LastPlayedDate is null))
-            {
-                return;
-            }
-
-            targetData.Played = false;
-            targetData.PlayCount = 0;
-            targetData.PlaybackPositionTicks = 0;
-            targetData.LastPlayedDate = null;
-            Save(user, target, targetData);
-
-            _logger.LogInformation("Reset {TargetName} (un-marked on {SourceName})", target.Name, source.Name);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error resetting {TargetName}", target.Name);
-        }
-    }
-
-    private void Save(User user, BaseItem target, UserItemData data)
-    {
-        SyncGuard.Run(() =>
-            _userDataManager.SaveUserData(user, target, data, UserDataSaveReason.UpdateUserData, CancellationToken.None));
     }
 }

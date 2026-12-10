@@ -76,4 +76,37 @@ public class UserDataMergeTests
         Assert.Equal(a, merged[0]);
         Assert.Equal(a with { RuntimeTicks = 200 }, merged[1]);
     }
+
+    [Fact]
+    public void Reset_WithEveryFieldEnabled_ClearsAllFour()
+    {
+        var watched = new CopyState(true, 3, 40, March3, 100);
+
+        var reset = UserDataMerge.Reset([watched, watched with { RuntimeTicks = 200 }]);
+
+        Assert.Equal(new CopyState(false, 0, 0, null, 100), reset[0]);
+        Assert.Equal(new CopyState(false, 0, 0, null, 200), reset[1]);
+    }
+
+    [Theory]
+    [InlineData(nameof(MergeOptions.Played))]
+    [InlineData(nameof(MergeOptions.Position))]
+    [InlineData(nameof(MergeOptions.PlayCount))]
+    [InlineData(nameof(MergeOptions.LastPlayedDate))]
+    public void Reset_LeavesADisabledFieldIntact(string disabled)
+    {
+        var watched = new CopyState(true, 3, 40, March3, 100);
+        var options = new MergeOptions(
+            Played: disabled != nameof(MergeOptions.Played),
+            Position: disabled != nameof(MergeOptions.Position),
+            PlayCount: disabled != nameof(MergeOptions.PlayCount),
+            LastPlayedDate: disabled != nameof(MergeOptions.LastPlayedDate));
+
+        var reset = UserDataMerge.Reset([watched], options)[0];
+
+        Assert.Equal(disabled == nameof(MergeOptions.Played), reset.Played);
+        Assert.Equal(disabled == nameof(MergeOptions.Position) ? 40 : 0, reset.PositionTicks);
+        Assert.Equal(disabled == nameof(MergeOptions.PlayCount) ? 3 : 0, reset.PlayCount);
+        Assert.Equal(disabled == nameof(MergeOptions.LastPlayedDate) ? March3 : (DateTime?)null, reset.LastPlayedDate);
+    }
 }

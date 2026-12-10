@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.WatchSync.Services;
 
 /// <summary>
-/// Applies the merge rule to one group of copies for one user; shared by live and full sync.
+/// Applies the merge rule, or a reset, to one group of copies for one user; shared by live and full sync.
 /// </summary>
 public class GroupSync
 {
@@ -53,6 +53,23 @@ public class GroupSync
     /// <param name="batch">User data already read for these copies; read in one batch when null.</param>
     /// <returns>The number of copies written.</returns>
     public int Apply(User user, IReadOnlyList<BaseItem> group, MergeOptions options, IReadOnlyDictionary<Guid, UserItemData>? batch = null)
+        => Write(user, group, batch, current => UserDataMerge.Merge(current, options));
+
+    /// <summary>
+    /// Clears the group's synced fields and writes only the copies whose state changed.
+    /// </summary>
+    /// <param name="user">The user whose watch state is reset.</param>
+    /// <param name="group">The copies of one movie or episode.</param>
+    /// <param name="options">Fields the reset may clear.</param>
+    /// <returns>The number of copies written.</returns>
+    public int Reset(User user, IReadOnlyList<BaseItem> group, MergeOptions options)
+        => Write(user, group, null, current => UserDataMerge.Reset(current, options));
+
+    private int Write(
+        User user,
+        IReadOnlyList<BaseItem> group,
+        IReadOnlyDictionary<Guid, UserItemData>? batch,
+        Func<IReadOnlyList<CopyState>, IReadOnlyList<CopyState>> rule)
     {
         batch ??= _userDataManager.GetUserDataBatch(group, user);
         var data = group
@@ -66,7 +83,7 @@ public class GroupSync
         var current = group
             .Select((item, i) => new CopyState(data[i]!.Played, data[i]!.PlayCount, data[i]!.PlaybackPositionTicks, data[i]!.LastPlayedDate, item.RunTimeTicks))
             .ToList();
-        var merged = UserDataMerge.Merge(current, options);
+        var merged = rule(current);
 
         var updated = 0;
         for (var i = 0; i < group.Count; i++)

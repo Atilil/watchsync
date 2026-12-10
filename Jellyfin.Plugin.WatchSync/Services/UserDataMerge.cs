@@ -15,18 +15,19 @@ namespace Jellyfin.Plugin.WatchSync.Services;
 public sealed record CopyState(bool Played, int PlayCount, long PositionTicks, DateTime? LastPlayedDate, long? RuntimeTicks);
 
 /// <summary>
-/// Which fields the merge may change; the others keep each copy's own value.
+/// The synced fields: which fields a merge or a reset may change; the others keep each copy's own value.
 /// </summary>
-/// <param name="Played">Merge the played flag.</param>
-/// <param name="Position">Merge the resume position.</param>
-/// <param name="PlayCount">Merge the play count.</param>
-/// <param name="LastPlayedDate">Merge the last played date.</param>
+/// <param name="Played">Sync the played flag.</param>
+/// <param name="Position">Sync the resume position.</param>
+/// <param name="PlayCount">Sync the play count.</param>
+/// <param name="LastPlayedDate">Sync the last played date.</param>
 public sealed record MergeOptions(bool Played = true, bool Position = true, bool PlayCount = true, bool LastPlayedDate = true);
 
 /// <summary>
-/// Merges the watch state of several copies of the same content (used by live and full sync).
-/// Played if any copy is played, highest play count, latest date, and the resume position
-/// of the most recently played copy, scaled to each copy's runtime. Never loses history.
+/// Combines the watch state of several copies of the same content (used by live and full sync).
+/// The merge rule never loses history: played if any copy is played, highest play count, latest
+/// date, and the resume position of the most recently played copy, scaled to each copy's runtime.
+/// A reset is the only exception: it clears the synced fields of every copy.
 /// </summary>
 public static class UserDataMerge
 {
@@ -56,6 +57,26 @@ public static class UserDataMerge
             PlayCount = options.PlayCount ? playCount : copy.PlayCount,
             LastPlayedDate = options.LastPlayedDate ? lastPlayed : copy.LastPlayedDate,
             PositionTicks = options.Position ? Position(copy, resumeSource, played) : copy.PositionTicks
+        }).ToList();
+    }
+
+    /// <summary>
+    /// Clears the synced fields of every copy, in the same order as <paramref name="copies"/>.
+    /// Mirrors Jellyfin's "mark as not played"; disabled fields keep each copy's own value.
+    /// </summary>
+    /// <param name="copies">The current state of every copy.</param>
+    /// <param name="options">Fields allowed to change.</param>
+    /// <returns>The state each copy should have.</returns>
+    public static IReadOnlyList<CopyState> Reset(IReadOnlyList<CopyState> copies, MergeOptions? options = null)
+    {
+        options ??= new MergeOptions();
+
+        return copies.Select(copy => copy with
+        {
+            Played = options.Played ? false : copy.Played,
+            PlayCount = options.PlayCount ? 0 : copy.PlayCount,
+            LastPlayedDate = options.LastPlayedDate ? null : copy.LastPlayedDate,
+            PositionTicks = options.Position ? 0 : copy.PositionTicks
         }).ToList();
     }
 
