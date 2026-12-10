@@ -22,6 +22,12 @@ just package X.Y.Z  # build the release zip and notes into artifacts/
 
 The local instance listens on <http://localhost:8096>.
 
+## Code style
+
+The build fails on analyzer warnings (StyleCop and .NET analyzers, configured
+in `.editorconfig`). Rules a tool cannot check, used in review, are in
+[CODING_STANDARDS.md](CODING_STANDARDS.md).
+
 ## Commits and releases
 
 Commit messages follow
