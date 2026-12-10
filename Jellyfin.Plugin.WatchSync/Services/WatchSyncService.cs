@@ -28,7 +28,7 @@ public class WatchSyncService : IHostedService
 
     private readonly IUserDataManager _userDataManager;
     private readonly IUserManager _userManager;
-    private readonly IMediaMatcher _mediaMatcher;
+    private readonly IGroupFinder _groupFinder;
     private readonly GroupSync _groupSync;
     private readonly ILogger<WatchSyncService> _logger;
 
@@ -38,18 +38,18 @@ public class WatchSyncService : IHostedService
     /// <param name="userDataManager">Jellyfin user data manager.</param>
     /// <param name="userManager">Jellyfin user manager.</param>
     /// <param name="libraryManager">Jellyfin library manager.</param>
-    /// <param name="mediaMatcher">Finds the group of copies of a changed item.</param>
+    /// <param name="groupFinder">Finds the group of copies of a changed item.</param>
     /// <param name="logger">Logger.</param>
     public WatchSyncService(
         IUserDataManager userDataManager,
         IUserManager userManager,
         ILibraryManager libraryManager,
-        IMediaMatcher mediaMatcher,
+        IGroupFinder groupFinder,
         ILogger<WatchSyncService> logger)
     {
         _userDataManager = userDataManager;
         _userManager = userManager;
-        _mediaMatcher = mediaMatcher;
+        _groupFinder = groupFinder;
         _groupSync = new GroupSync(libraryManager, userDataManager, logger);
         _logger = logger;
     }
@@ -106,7 +106,7 @@ public class WatchSyncService : IHostedService
             return;
         }
 
-        var group = _mediaMatcher.FindGroup(e.Item);
+        var group = _groupFinder.FindGroup(e.Item);
         if (group.Count == 0)
         {
             return;

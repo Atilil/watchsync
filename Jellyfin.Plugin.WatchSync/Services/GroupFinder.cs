@@ -16,17 +16,17 @@ namespace Jellyfin.Plugin.WatchSync.Services;
 /// Candidates are fetched by provider id, confirmed with <see cref="MediaIdentity"/>, then grouped
 /// with <see cref="CopyGrouping"/> like the full sync does.
 /// </summary>
-public class MediaMatcher : IMediaMatcher
+public class GroupFinder : IGroupFinder
 {
     private readonly ILibraryManager _libraryManager;
-    private readonly ILogger<MediaMatcher> _logger;
+    private readonly ILogger<GroupFinder> _logger;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MediaMatcher"/> class.
+    /// Initializes a new instance of the <see cref="GroupFinder"/> class.
     /// </summary>
     /// <param name="libraryManager">Jellyfin library manager.</param>
     /// <param name="logger">Logger.</param>
-    public MediaMatcher(ILibraryManager libraryManager, ILogger<MediaMatcher> logger)
+    public GroupFinder(ILibraryManager libraryManager, ILogger<GroupFinder> logger)
     {
         _libraryManager = libraryManager;
         _logger = logger;

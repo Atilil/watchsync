@@ -6,7 +6,7 @@ namespace Jellyfin.Plugin.WatchSync.Services;
 /// <summary>
 /// Finds the group of copies (same movie or episode in other libraries) an item belongs to.
 /// </summary>
-public interface IMediaMatcher
+public interface IGroupFinder
 {
     /// <summary>
     /// Finds the group holding the item: the same grouping as the full sync (<see cref="CopyGrouping"/>).

@@ -125,8 +125,8 @@ public class FullSyncTask : IScheduledTask
             Recursive = true
         }))
         {
-            var itemFacts = MediaMatcher.ToFacts(item);
-            if (itemFacts is not null && !MediaMatcher.IsInExcludedLibrary(item, excludedLibraries))
+            var itemFacts = GroupFinder.ToFacts(item);
+            if (itemFacts is not null && !GroupFinder.IsInExcludedLibrary(item, excludedLibraries))
             {
                 items.Add(item);
                 facts.Add(itemFacts);
@@ -138,8 +138,8 @@ public class FullSyncTask : IScheduledTask
 
         var grouping = CopyGrouping.Build(
             facts,
-            MediaMatcher.MovieProviders(config),
-            MediaMatcher.SeriesProviders(config),
+            GroupFinder.MovieProviders(config),
+            GroupFinder.SeriesProviders(config),
             config.UseTitleYearFallback);
 
         foreach (var ambiguous in grouping.Ambiguous)
@@ -149,7 +149,7 @@ public class FullSyncTask : IScheduledTask
                 "Ambiguous copy not synced: {ItemName} ({ItemId}) in library {Library}, ids {Ids}, conflicting copies: {Conflicts}. Fix the provider ids of these copies.",
                 item.Name,
                 item.Id,
-                MediaMatcher.GetLibrary(item)?.Name ?? "unknown",
+                GroupFinder.GetLibrary(item)?.Name ?? "unknown",
                 facts[ambiguous.Index].Describe(),
                 string.Join("; ", ambiguous.ConflictingWith.Select(i => $"{items[i].Name} ({items[i].Id}) {facts[i].Describe()}")));
         }
