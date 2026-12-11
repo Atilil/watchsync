@@ -88,6 +88,19 @@ public class UserDataMergeTests
         Assert.Equal(80, merged[2].PositionTicks);
     }
 
+    [Fact]
+    public void ResumePoint_OfTheSourceCopy_IsKeptToTheTick()
+    {
+        // Scaling the source copy to its own runtime goes through a double: 36_000_000_049 / 72_000_000_000
+        // * 72_000_000_000 truncates to 36_000_000_048, so the source copy must not be scaled.
+        var source = new CopyState(false, 0, 36_000_000_049, March3, 72_000_000_000);
+        var other = new CopyState(false, 0, 0, null, 72_000_000_000);
+
+        var merged = UserDataMerge.Merge([source, other]);
+
+        Assert.Equal(36_000_000_049, merged[0].PositionTicks);
+    }
+
     [Theory]
     [InlineData(null, 100L)]
     [InlineData(0L, 100L)]
