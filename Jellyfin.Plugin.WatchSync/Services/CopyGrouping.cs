@@ -15,17 +15,12 @@ public static class CopyGrouping
     /// Groups the copies.
     /// </summary>
     /// <param name="copies">Every copy to consider.</param>
-    /// <param name="movieProviders">Providers that identify a movie; defaults to <see cref="MediaIdentity.DefaultMovieProviders"/>.</param>
-    /// <param name="seriesProviders">Providers that identify a series; defaults to <see cref="MediaIdentity.DefaultSeriesProviders"/>.</param>
-    /// <param name="useTitleYearFallback">Link movies by title + year when their ids cannot decide.</param>
+    /// <param name="settings">Settings of the identity that links copies; defaults to <see cref="IdentitySettings.Default"/>.</param>
     /// <returns>The groups of two or more copies, and the ambiguous copies.</returns>
-    public static CopyGroups Build(
-        IReadOnlyList<MediaFacts> copies,
-        IReadOnlyList<string>? movieProviders = null,
-        IReadOnlyList<string>? seriesProviders = null,
-        bool useTitleYearFallback = false)
+    public static CopyGroups Build(IReadOnlyList<MediaFacts> copies, IdentitySettings? settings = null)
     {
-        var links = FindLinks(copies, movieProviders, seriesProviders, useTitleYearFallback);
+        settings ??= IdentitySettings.Default;
+        var links = FindLinks(copies, settings);
         var ambiguousSides = new SortedDictionary<int, SortedSet<int>>();
 
         // Setting copies aside splits their set, so repeat until no set holds a disagreement.
@@ -35,7 +30,7 @@ public static class CopyGrouping
             changed = false;
             foreach (var set in ConnectedSets(links, ambiguousSides.Keys.ToHashSet()))
             {
-                var pairs = DisagreeingPairs(set, copies, movieProviders, seriesProviders);
+                var pairs = DisagreeingPairs(set, copies, settings);
                 if (pairs.Count == 0)
                 {
                     continue;
@@ -82,18 +77,14 @@ public static class CopyGrouping
         return new CopyGroups(groups, ambiguous);
     }
 
-    private static List<(int X, int Y)> DisagreeingPairs(
-        List<int> set,
-        IReadOnlyList<MediaFacts> copies,
-        IReadOnlyList<string>? movieProviders,
-        IReadOnlyList<string>? seriesProviders)
+    private static List<(int X, int Y)> DisagreeingPairs(List<int> set, IReadOnlyList<MediaFacts> copies, IdentitySettings settings)
     {
         var pairs = new List<(int X, int Y)>();
         for (var i = 0; i < set.Count; i++)
         {
             for (var j = i + 1; j < set.Count; j++)
             {
-                if (MediaIdentity.Disagree(copies[set[i]], copies[set[j]], movieProviders, seriesProviders))
+                if (MediaIdentity.Disagree(copies[set[i]], copies[set[j]], settings))
                 {
                     pairs.Add((set[i], set[j]));
                 }
@@ -107,16 +98,12 @@ public static class CopyGrouping
     /// For each copy, the copies that satisfy the identity with it. Only copies sharing an
     /// identity key are compared: copies that satisfy the identity always share one.
     /// </summary>
-    private static List<HashSet<int>> FindLinks(
-        IReadOnlyList<MediaFacts> copies,
-        IReadOnlyList<string>? movieProviders,
-        IReadOnlyList<string>? seriesProviders,
-        bool useTitleYearFallback)
+    private static List<HashSet<int>> FindLinks(IReadOnlyList<MediaFacts> copies, IdentitySettings settings)
     {
         var buckets = new Dictionary<string, List<int>>();
         for (var i = 0; i < copies.Count; i++)
         {
-            foreach (var key in MediaIdentity.GetKeys(copies[i], movieProviders, seriesProviders, useTitleYearFallback))
+            foreach (var key in MediaIdentity.GetKeys(copies[i], settings))
             {
                 if (!buckets.TryGetValue(key, out var bucket))
                 {
@@ -137,7 +124,7 @@ public static class CopyGrouping
                 {
                     var (a, b) = (bucket[x], bucket[y]);
                     if (!links[a].Contains(b)
-                        && MediaIdentity.AreSame(copies[a], copies[b], movieProviders, seriesProviders, useTitleYearFallback))
+                        && MediaIdentity.AreSame(copies[a], copies[b], settings))
                     {
                         links[a].Add(b);
                         links[b].Add(a);

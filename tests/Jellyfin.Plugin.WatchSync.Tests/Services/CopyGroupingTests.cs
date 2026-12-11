@@ -65,7 +65,7 @@ public class CopyGroupingTests
         var e = Movie(("P6", "6"), ("P7", "7"));
         var y = Movie(("P2", "y"), ("P4", "4"), ("P7", "7"));
 
-        var result = CopyGrouping.Build([a, a2, b, w, c, d, e, y], providers);
+        var result = CopyGrouping.Build([a, a2, b, w, c, d, e, y], IdentitySettings.Default with { MovieProviders = providers });
 
         Assert.Equal([[0, 1]], result.Groups);
         Assert.Equal([2, 3, 5, 6], result.Ambiguous.Select(x => x.Index));
@@ -82,7 +82,7 @@ public class CopyGroupingTests
         var c = Movie(("Trakt", "5"), ("Tvdb", "7"));
         var d = Movie(("Tvdb", "7"), ("Imdb", "tt-x"));
 
-        var result = CopyGrouping.Build([a, b, c, d], providers);
+        var result = CopyGrouping.Build([a, b, c, d], IdentitySettings.Default with { MovieProviders = providers });
 
         Assert.Empty(result.Groups);
         Assert.Equal([1, 2], result.Ambiguous.Select(x => x.Index));
@@ -102,7 +102,7 @@ public class CopyGroupingTests
         var e = Movie(("P5", "e"), ("P6", "f"));
         var f = Movie(("P6", "f"));
 
-        var result = CopyGrouping.Build([a, b, c, d, e, f], providers);
+        var result = CopyGrouping.Build([a, b, c, d, e, f], IdentitySettings.Default with { MovieProviders = providers });
 
         Assert.Empty(result.Groups);
         Assert.Equal([1, 2, 4, 5], result.Ambiguous.Select(x => x.Index));
@@ -120,7 +120,7 @@ public class CopyGroupingTests
         var d = Movie(("Tvdb", "7"), ("Imdb", "tt-x"));
         var e = Movie(("P5", "e"));
 
-        var result = CopyGrouping.Build([a, b, c, d, e], providers);
+        var result = CopyGrouping.Build([a, b, c, d, e], IdentitySettings.Default with { MovieProviders = providers });
 
         Assert.Equal([[0, 4]], result.Groups);
         Assert.Equal([1, 2], result.Ambiguous.Select(x => x.Index));
@@ -184,7 +184,7 @@ public class CopyGroupingTests
         var b = TitledMovie("Heat", 1995, ("Tmdb", "949"));
 
         Assert.Empty(CopyGrouping.Build([a, b]).Groups);
-        Assert.Equal([[0, 1]], CopyGrouping.Build([a, b], useTitleYearFallback: true).Groups);
+        Assert.Equal([[0, 1]], CopyGrouping.Build([a, b], IdentitySettings.Default with { TitleFallback = true }).Groups);
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class CopyGroupingTests
         var remake = TitledMovie("Heat", 1995, ("Tmdb", "1234"));
         var untagged = TitledMovie("Heat", 1995);
 
-        var result = CopyGrouping.Build([original, remake, untagged], useTitleYearFallback: true);
+        var result = CopyGrouping.Build([original, remake, untagged], IdentitySettings.Default with { TitleFallback = true });
 
         Assert.Empty(result.Groups);
         var ambiguous = Assert.Single(result.Ambiguous);

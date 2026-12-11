@@ -10,28 +10,17 @@ namespace Jellyfin.Plugin.WatchSync.Services;
 /// </summary>
 public static class MediaIdentity
 {
-    /// <summary>Providers that identify a movie, by default.</summary>
-    public static readonly IReadOnlyList<string> DefaultMovieProviders = ["Tmdb", "Imdb"];
-
-    /// <summary>Providers that identify a series, by default.</summary>
-    public static readonly IReadOnlyList<string> DefaultSeriesProviders = ["Tvdb", "Imdb"];
-
     /// <summary>
     /// Returns true when both copies are the same movie, or the same episode of the same series.
     /// </summary>
     /// <param name="a">First copy.</param>
     /// <param name="b">Second copy.</param>
-    /// <param name="movieProviders">Providers to compare for movies; defaults to <see cref="DefaultMovieProviders"/>.</param>
-    /// <param name="seriesProviders">Providers to compare for series; defaults to <see cref="DefaultSeriesProviders"/>.</param>
-    /// <param name="useTitleYearFallback">For movies whose ids cannot decide, compare normalized title + year.</param>
+    /// <param name="settings">Providers and title fallback; defaults to <see cref="IdentitySettings.Default"/>.</param>
     /// <returns>True if the two copies represent the same content.</returns>
-    public static bool AreSame(
-        MediaFacts a,
-        MediaFacts b,
-        IReadOnlyList<string>? movieProviders = null,
-        IReadOnlyList<string>? seriesProviders = null,
-        bool useTitleYearFallback = false)
+    public static bool AreSame(MediaFacts a, MediaFacts b, IdentitySettings? settings = null)
     {
+        settings ??= IdentitySettings.Default;
+
         if (a.Kind != b.Kind)
         {
             return false;
@@ -44,16 +33,16 @@ public static class MediaIdentity
                 return false;
             }
 
-            return IdsAgree(a.SeriesProviderIds, b.SeriesProviderIds, seriesProviders ?? DefaultSeriesProviders) == true;
+            return IdsAgree(a.SeriesProviderIds, b.SeriesProviderIds, settings.SeriesProviders) == true;
         }
 
-        var verdict = IdsAgree(a.ProviderIds, b.ProviderIds, movieProviders ?? DefaultMovieProviders);
+        var verdict = IdsAgree(a.ProviderIds, b.ProviderIds, settings.MovieProviders);
         if (verdict.HasValue)
         {
             return verdict.Value;
         }
 
-        return useTitleYearFallback && TitleAndYearMatch(a, b);
+        return settings.TitleFallback && TitleAndYearMatch(a, b);
     }
 
     /// <summary>
@@ -62,15 +51,12 @@ public static class MediaIdentity
     /// </summary>
     /// <param name="a">First copy.</param>
     /// <param name="b">Second copy.</param>
-    /// <param name="movieProviders">Providers to compare for movies; defaults to <see cref="DefaultMovieProviders"/>.</param>
-    /// <param name="seriesProviders">Providers to compare for series; defaults to <see cref="DefaultSeriesProviders"/>.</param>
+    /// <param name="settings">Providers to compare, the title fallback being ignored; defaults to <see cref="IdentitySettings.Default"/>.</param>
     /// <returns>True if the two copies cannot be the same content.</returns>
-    public static bool Disagree(
-        MediaFacts a,
-        MediaFacts b,
-        IReadOnlyList<string>? movieProviders = null,
-        IReadOnlyList<string>? seriesProviders = null)
+    public static bool Disagree(MediaFacts a, MediaFacts b, IdentitySettings? settings = null)
     {
+        settings ??= IdentitySettings.Default;
+
         if (a.Kind != b.Kind)
         {
             return true;
@@ -80,10 +66,10 @@ public static class MediaIdentity
         {
             return a.Season != b.Season
                 || a.Episode != b.Episode
-                || IdsAgree(a.SeriesProviderIds, b.SeriesProviderIds, seriesProviders ?? DefaultSeriesProviders) == false;
+                || IdsAgree(a.SeriesProviderIds, b.SeriesProviderIds, settings.SeriesProviders) == false;
         }
 
-        return IdsAgree(a.ProviderIds, b.ProviderIds, movieProviders ?? DefaultMovieProviders) == false;
+        return IdsAgree(a.ProviderIds, b.ProviderIds, settings.MovieProviders) == false;
     }
 
     /// <summary>
@@ -92,16 +78,12 @@ public static class MediaIdentity
     /// is not enough on its own (ids may conflict elsewhere).
     /// </summary>
     /// <param name="facts">The copy.</param>
-    /// <param name="movieProviders">Providers used for movies; defaults to <see cref="DefaultMovieProviders"/>.</param>
-    /// <param name="seriesProviders">Providers used for series; defaults to <see cref="DefaultSeriesProviders"/>.</param>
-    /// <param name="useTitleYearFallback">Also emit a title + year key for movies.</param>
+    /// <param name="settings">Providers used, and whether to emit a title + year key for movies; defaults to <see cref="IdentitySettings.Default"/>.</param>
     /// <returns>Keys such as <c>movie:tmdb:438631</c> or <c>episode:tvdb:81189:s1e2</c>.</returns>
-    public static IReadOnlyList<string> GetKeys(
-        MediaFacts facts,
-        IReadOnlyList<string>? movieProviders = null,
-        IReadOnlyList<string>? seriesProviders = null,
-        bool useTitleYearFallback = false)
+    public static IReadOnlyList<string> GetKeys(MediaFacts facts, IdentitySettings? settings = null)
     {
+        settings ??= IdentitySettings.Default;
+
         var keys = new List<string>();
 
         if (facts.Kind == MediaKind.Episode)
@@ -111,7 +93,7 @@ public static class MediaIdentity
                 return keys;
             }
 
-            foreach (var provider in seriesProviders ?? DefaultSeriesProviders)
+            foreach (var provider in settings.SeriesProviders)
             {
                 if (facts.SeriesProviderIds.TryGetValue(provider, out var id) && !string.IsNullOrEmpty(id))
                 {
@@ -122,7 +104,7 @@ public static class MediaIdentity
             return keys;
         }
 
-        foreach (var provider in movieProviders ?? DefaultMovieProviders)
+        foreach (var provider in settings.MovieProviders)
         {
             if (facts.ProviderIds.TryGetValue(provider, out var id) && !string.IsNullOrEmpty(id))
             {
@@ -130,7 +112,7 @@ public static class MediaIdentity
             }
         }
 
-        if (useTitleYearFallback && facts.Year is not null)
+        if (settings.TitleFallback && facts.Year is not null)
         {
             var title = TitleUtils.NormalizeTitle(facts.Title);
             if (title.Length > 0)

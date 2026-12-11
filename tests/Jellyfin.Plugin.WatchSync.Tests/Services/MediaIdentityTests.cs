@@ -7,6 +7,8 @@ namespace Jellyfin.Plugin.WatchSync.Tests.Services;
 
 public class MediaIdentityTests
 {
+    private static readonly IdentitySettings WithTitleFallback = IdentitySettings.Default with { TitleFallback = true };
+
     // --- Movies: Tmdb or Imdb ---
 
     [Fact]
@@ -133,7 +135,7 @@ public class MediaIdentityTests
         var b = Episode(1, 5, ("AniDB", "69"));
 
         Assert.False(MediaIdentity.AreSame(a, b));
-        Assert.True(MediaIdentity.AreSame(a, b, seriesProviders: ["Tvdb", "Imdb", "AniDB"]));
+        Assert.True(MediaIdentity.AreSame(a, b, IdentitySettings.Default with { SeriesProviders = ["Tvdb", "Imdb", "AniDB"] }));
     }
 
     // --- Title + year fallback (movies only, only when ids cannot decide) ---
@@ -153,19 +155,19 @@ public class MediaIdentityTests
         var a = TitledMovie("Dune 4K", 2021, ("Tmdb", "438631"));
         var b = TitledMovie("Dune", 2021, ("Imdb", "tt1160419"));
 
-        Assert.True(MediaIdentity.AreSame(a, b, useTitleYearFallback: true));
+        Assert.True(MediaIdentity.AreSame(a, b, WithTitleFallback));
     }
 
     [Fact]
     public void Fallback_Enabled_DifferentYears_AreNotSame()
     {
-        Assert.False(MediaIdentity.AreSame(TitledMovie("Dune", 1984), TitledMovie("Dune", 2021), useTitleYearFallback: true));
+        Assert.False(MediaIdentity.AreSame(TitledMovie("Dune", 1984), TitledMovie("Dune", 2021), WithTitleFallback));
     }
 
     [Fact]
     public void Fallback_Enabled_MissingYear_AreNotSame()
     {
-        Assert.False(MediaIdentity.AreSame(TitledMovie("Dune", 2021), TitledMovie("Dune", null), useTitleYearFallback: true));
+        Assert.False(MediaIdentity.AreSame(TitledMovie("Dune", 2021), TitledMovie("Dune", null), WithTitleFallback));
     }
 
     [Fact]
@@ -174,7 +176,7 @@ public class MediaIdentityTests
         var a = TitledMovie("Dune", 2021, ("Tmdb", "438631"));
         var b = TitledMovie("Dune", 2021, ("Tmdb", "841"));
 
-        Assert.False(MediaIdentity.AreSame(a, b, useTitleYearFallback: true));
+        Assert.False(MediaIdentity.AreSame(a, b, WithTitleFallback));
     }
 
     [Fact]
@@ -183,7 +185,7 @@ public class MediaIdentityTests
         var a = new MediaFacts(MediaKind.Episode, Ids(), Ids(), 1, 1, "Pilot", 2008);
         var b = new MediaFacts(MediaKind.Episode, Ids(), Ids(), 1, 1, "Pilot", 2008);
 
-        Assert.False(MediaIdentity.AreSame(a, b, useTitleYearFallback: true));
+        Assert.False(MediaIdentity.AreSame(a, b, WithTitleFallback));
     }
 
     // --- GetKeys ---
@@ -222,8 +224,8 @@ public class MediaIdentityTests
     [Fact]
     public void GetKeys_TitleFallback_CopiesShareTheTitleKey()
     {
-        var a = MediaIdentity.GetKeys(TitledMovie("Dune 4K", 2021), useTitleYearFallback: true);
-        var b = MediaIdentity.GetKeys(TitledMovie("Dune", 2021), useTitleYearFallback: true);
+        var a = MediaIdentity.GetKeys(TitledMovie("Dune 4K", 2021), WithTitleFallback);
+        var b = MediaIdentity.GetKeys(TitledMovie("Dune", 2021), WithTitleFallback);
 
         Assert.Equal(["movie:title:dune:2021"], a);
         Assert.Equal(a, b);

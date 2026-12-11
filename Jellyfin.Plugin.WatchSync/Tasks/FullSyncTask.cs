@@ -136,11 +136,7 @@ public class FullSyncTask : IScheduledTask
         _logger.LogInformation("Full sync: {ItemCount} movie(s) and episode(s) loaded", items.Count);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var grouping = CopyGrouping.Build(
-            facts,
-            GroupFinder.MovieProviders(config),
-            GroupFinder.SeriesProviders(config),
-            config.UseTitleYearFallback);
+        var grouping = CopyGrouping.Build(facts, IdentitySettings.From(config));
 
         foreach (var ambiguous in grouping.Ambiguous)
         {

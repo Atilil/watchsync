@@ -37,8 +37,7 @@ public class GroupFinder : IGroupFinder
     {
         var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
         var excludedLibraries = config.ExcludedLibraryIds ?? new List<string>();
-        var movieProviders = MovieProviders(config);
-        var seriesProviders = SeriesProviders(config);
+        var identitySettings = IdentitySettings.From(config);
         var itemFacts = ToFacts(item);
         if (itemFacts is null || IsInExcludedLibrary(item, excludedLibraries))
         {
@@ -52,7 +51,7 @@ public class GroupFinder : IGroupFinder
         var found = new HashSet<Guid> { item.Id };
         for (var next = 0; next < items.Count; next++)
         {
-            foreach (var candidate in FindCandidates(items[next], facts[next], config))
+            foreach (var candidate in FindCandidates(items[next], facts[next], identitySettings))
             {
                 if (found.Contains(candidate.Id) || IsInExcludedLibrary(candidate, excludedLibraries))
                 {
@@ -60,12 +59,7 @@ public class GroupFinder : IGroupFinder
                 }
 
                 var candidateFacts = ToFacts(candidate);
-                if (candidateFacts is not null && MediaIdentity.AreSame(
-                    facts[next],
-                    candidateFacts,
-                    movieProviders,
-                    seriesProviders,
-                    config.UseTitleYearFallback))
+                if (candidateFacts is not null && MediaIdentity.AreSame(facts[next], candidateFacts, identitySettings))
                 {
                     found.Add(candidate.Id);
                     items.Add(candidate);
@@ -74,11 +68,7 @@ public class GroupFinder : IGroupFinder
             }
         }
 
-        var grouping = CopyGrouping.Build(
-            facts,
-            movieProviders,
-            seriesProviders,
-            config.UseTitleYearFallback);
+        var grouping = CopyGrouping.Build(facts, identitySettings);
 
         // Debug only: the full sync already warns once per ambiguous copy, live sync would on every playback.
         var ambiguous = grouping.Ambiguous.FirstOrDefault(a => a.Index == 0);
@@ -121,16 +111,16 @@ public class GroupFinder : IGroupFinder
         _ => null
     };
 
-    private List<BaseItem> FindCandidates(BaseItem item, MediaFacts facts, PluginConfiguration config)
+    private List<BaseItem> FindCandidates(BaseItem item, MediaFacts facts, IdentitySettings identitySettings)
         => item is Episode episode
-            ? FindEpisodeCandidates(episode, config)
-            : FindMovieCandidates(facts, config);
+            ? FindEpisodeCandidates(episode, identitySettings)
+            : FindMovieCandidates(facts, identitySettings);
 
-    private List<BaseItem> FindMovieCandidates(MediaFacts source, PluginConfiguration config)
+    private List<BaseItem> FindMovieCandidates(MediaFacts source, IdentitySettings identitySettings)
     {
         var candidates = new List<BaseItem>();
 
-        var ids = KnownIds(source.ProviderIds, MovieProviders(config));
+        var ids = KnownIds(source.ProviderIds, identitySettings.MovieProviders);
         if (ids.Count > 0)
         {
             candidates.AddRange(_libraryManager.GetItemList(new InternalItemsQuery
@@ -143,7 +133,7 @@ public class GroupFinder : IGroupFinder
         }
 
         // The title + year fallback cannot be queried by id: fetch the movies of the same year.
-        if (config.UseTitleYearFallback && source.Year is not null)
+        if (identitySettings.TitleFallback && source.Year is not null)
         {
             candidates.AddRange(_libraryManager.GetItemList(new InternalItemsQuery
             {
@@ -157,9 +147,9 @@ public class GroupFinder : IGroupFinder
         return candidates.DistinctBy(item => item.Id).ToList();
     }
 
-    private List<BaseItem> FindEpisodeCandidates(Episode episode, PluginConfiguration config)
+    private List<BaseItem> FindEpisodeCandidates(Episode episode, IdentitySettings identitySettings)
     {
-        var seriesIds = KnownIds(episode.Series?.ProviderIds, SeriesProviders(config));
+        var seriesIds = KnownIds(episode.Series?.ProviderIds, identitySettings.SeriesProviders);
         if (seriesIds.Count == 0 || episode.ParentIndexNumber is null || episode.IndexNumber is null)
         {
             return [];
@@ -207,38 +197,6 @@ public class GroupFinder : IGroupFinder
         }
 
         return known;
-    }
-
-    internal static List<string> MovieProviders(PluginConfiguration config)
-    {
-        var providers = new List<string>();
-        if (config.UseTmdbId)
-        {
-            providers.Add("Tmdb");
-        }
-
-        if (config.UseImdbId)
-        {
-            providers.Add("Imdb");
-        }
-
-        return providers;
-    }
-
-    internal static List<string> SeriesProviders(PluginConfiguration config)
-    {
-        var providers = new List<string>();
-        if (config.UseTvdbId)
-        {
-            providers.Add("Tvdb");
-        }
-
-        if (config.UseImdbId)
-        {
-            providers.Add("Imdb");
-        }
-
-        return providers;
     }
 
     internal static bool IsInExcludedLibrary(BaseItem item, List<string> excludedLibraries)
