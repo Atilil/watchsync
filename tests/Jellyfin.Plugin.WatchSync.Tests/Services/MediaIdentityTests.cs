@@ -41,6 +41,24 @@ public class MediaIdentityTests
         Assert.False(MediaIdentity.AreSame(Movie(("Tmdb", "1")), Movie(("Imdb", "tt2"))));
     }
 
+    // Jellyfin can store an empty provider id (Identify does) and treats it as absent
+    // (ProviderIdsExtensions.TryGetProviderId): an empty id must not contradict a real one.
+    [Fact]
+    public void Movies_EmptyTmdb_SameImdb_AreSame()
+    {
+        var a = Movie(("Tmdb", string.Empty), ("Imdb", "tt1160419"));
+        var b = Movie(("Tmdb", "438631"), ("Imdb", "tt1160419"));
+
+        Assert.True(MediaIdentity.AreSame(a, b));
+    }
+
+    // Two empty ids are two unknown ids, not one shared id.
+    [Fact]
+    public void Movies_OnlyEmptyIdsInCommon_AreNotSame()
+    {
+        Assert.False(MediaIdentity.AreSame(Movie(("Tmdb", string.Empty)), Movie(("Tmdb", string.Empty))));
+    }
+
     [Fact]
     public void Movies_OneWithoutAnyId_AreNotSame()
     {
@@ -84,6 +102,15 @@ public class MediaIdentityTests
     {
         var a = Episode(1, 2, ("Tvdb", "81189"), ("Imdb", "tt0903747"));
         var b = Episode(1, 2, ("Imdb", "tt0903747"));
+
+        Assert.True(MediaIdentity.AreSame(a, b));
+    }
+
+    [Fact]
+    public void Episodes_SeriesEmptyTvdb_SameImdb_AreSame()
+    {
+        var a = Episode(1, 2, ("Tvdb", string.Empty), ("Imdb", "tt0903747"));
+        var b = Episode(1, 2, ("Tvdb", "81189"), ("Imdb", "tt0903747"));
 
         Assert.True(MediaIdentity.AreSame(a, b));
     }
@@ -307,6 +334,13 @@ public class MediaIdentityTests
     public void Disagree_NotWhenMoviesShareNoProvider()
     {
         Assert.False(MediaIdentity.Disagree(Movie(("Tmdb", "1")), Movie(("Imdb", "tt2"))));
+    }
+
+    // Catches an empty id read as a real one: the copy would be set aside as ambiguous.
+    [Fact]
+    public void Disagree_NotOnAnEmptyId()
+    {
+        Assert.False(MediaIdentity.Disagree(Movie(("Imdb", string.Empty)), Movie(("Imdb", "tt1"))));
     }
 
     [Fact]
