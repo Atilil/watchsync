@@ -103,6 +103,13 @@ public class MediaIdentityTests
         Assert.False(MediaIdentity.AreSame(Episode(1, null, ("Tvdb", "81189")), Episode(1, null, ("Tvdb", "81189"))));
     }
 
+    // Catches the id comparison crashing when an episode's series has no provider ids.
+    [Fact]
+    public void Episodes_OneOfSeriesWithoutIds_AreNotSame()
+    {
+        Assert.False(MediaIdentity.AreSame(EpisodeOfSeriesWithoutIds(1, 2), Episode(1, 2, ("Tvdb", "81189"))));
+    }
+
     [Fact]
     public void Episodes_SeriesTmdbIsIgnoredByDefault()
     {
@@ -179,6 +186,20 @@ public class MediaIdentityTests
         Assert.False(MediaIdentity.AreSame(a, b, WithTitleFallback));
     }
 
+    // Catches the fallback accepting any two titled movies of the same year, whatever their titles.
+    [Fact]
+    public void Fallback_Enabled_DifferentTitlesSameYear_AreNotSame()
+    {
+        Assert.False(MediaIdentity.AreSame(TitledMovie("Heat", 1995), TitledMovie("Casino", 1995), WithTitleFallback));
+    }
+
+    // Catches the fallback linking two movies whose titles are only quality tags, so normalise to nothing.
+    [Fact]
+    public void Fallback_Enabled_TitlesOfOnlyQualityTags_AreNotSame()
+    {
+        Assert.False(MediaIdentity.AreSame(TitledMovie("4K", 2021), TitledMovie("2160p", 2021), WithTitleFallback));
+    }
+
     [Fact]
     public void Fallback_Enabled_NotUsedForEpisodes()
     {
@@ -219,6 +240,49 @@ public class MediaIdentityTests
     public void GetKeys_EpisodeWithoutNumber_HasNoKey()
     {
         Assert.Empty(MediaIdentity.GetKeys(Episode(1, null, ("Tvdb", "81189"))));
+    }
+
+    // Catches an episode whose series has no provider ids crashing the grouping.
+    [Fact]
+    public void GetKeys_EpisodeOfSeriesWithoutIds_HasNoKey()
+    {
+        Assert.Empty(MediaIdentity.GetKeys(EpisodeOfSeriesWithoutIds(1, 2)));
+    }
+
+    // Catches an empty id becoming a key: the identity sees two empty ids as equal, so every
+    // movie with an empty Tmdb id would be grouped with the others.
+    [Fact]
+    public void GetKeys_Movie_EmptyIdGivesNoKey()
+    {
+        var keys = MediaIdentity.GetKeys(Movie(("Tmdb", string.Empty), ("Imdb", "tt1160419")));
+
+        Assert.Equal(["movie:imdb:tt1160419"], keys);
+    }
+
+    // Catches an empty series id becoming a key: the identity sees two empty ids as equal, so
+    // every episode s1e2 of a series with an empty Tvdb id would be grouped with the others.
+    [Fact]
+    public void GetKeys_Episode_EmptySeriesIdGivesNoKey()
+    {
+        var keys = MediaIdentity.GetKeys(Episode(1, 2, ("Tvdb", string.Empty), ("Imdb", "tt0903747")));
+
+        Assert.Equal(["episode:imdb:tt0903747:s1e2"], keys);
+    }
+
+    // Catches a title key emitted with the fallback off: the grouping would then compare every
+    // pair of movies sharing a title and year, all for nothing.
+    [Fact]
+    public void GetKeys_FallbackDisabled_HasNoTitleKey()
+    {
+        Assert.Empty(MediaIdentity.GetKeys(TitledMovie("Dune", 2021), IdentitySettings.Default with { TitleFallback = false }));
+    }
+
+    // Catches a title key emitted for a title of only quality tags: every such movie of the year
+    // would share the key movie:title::2021.
+    [Fact]
+    public void GetKeys_TitleOfOnlyQualityTags_HasNoTitleKey()
+    {
+        Assert.Empty(MediaIdentity.GetKeys(TitledMovie("4K", 2021), WithTitleFallback));
     }
 
     [Fact]
@@ -263,6 +327,14 @@ public class MediaIdentityTests
         Assert.True(MediaIdentity.Disagree(Episode(1, 1, ("Tvdb", "81189")), Episode(1, 2, ("Tvdb", "81189"))));
     }
 
+    // Catches a season, episode or series id check that makes every copy of an episode disagree
+    // with its other copies.
+    [Fact]
+    public void Disagree_NotForTheSameEpisodeOfTheSameSeries()
+    {
+        Assert.False(MediaIdentity.Disagree(Episode(1, 2, ("Tvdb", "81189")), Episode(1, 2, ("Tvdb", "81189"))));
+    }
+
     [Fact]
     public void Disagree_SameEpisodeOfSeriesWithDifferentIds()
     {
@@ -279,6 +351,9 @@ public class MediaIdentityTests
 
     private static MediaFacts Episode(int? season, int? episode, params (string Provider, string Id)[] seriesIds)
         => new(MediaKind.Episode, Ids(), Ids(seriesIds), season, episode);
+
+    private static MediaFacts EpisodeOfSeriesWithoutIds(int season, int episode)
+        => new(MediaKind.Episode, Ids(), null, season, episode);
 
     private static Dictionary<string, string> Ids(params (string Provider, string Id)[] ids)
         => ids.ToDictionary(i => i.Provider, i => i.Id, StringComparer.OrdinalIgnoreCase);

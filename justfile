@@ -22,7 +22,7 @@ build:
 test:
     dotnet test -c Release
 
-# Mutation-test the pure modules (CopyGrouping, UserDataMerge); HTML report in StrykerOutput/
+# Mutation-test the pure modules listed in stryker-config.json; HTML report in StrykerOutput/
 mutation:
     dotnet tool restore
     cd tests/Jellyfin.Plugin.WatchSync.Tests && dotnet tool run dotnet-stryker --skip-version-check

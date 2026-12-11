@@ -3,6 +3,8 @@
     "project": "Jellyfin.Plugin.WatchSync.csproj",
     "mutate": [
       "**/Services/CopyGrouping.cs",
+      "**/Services/IdentitySettings.cs",
+      "**/Services/MediaIdentity.cs",
       "**/Services/UserDataMerge.cs"
     ],
     "test-runner": "mtp",
