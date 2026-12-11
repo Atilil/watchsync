@@ -31,13 +31,14 @@ public static class UserDataMerge
         // resume point), even at 0: finishing a copy clears it everywhere. Equal dates are common, as the
         // date is synced and marking a copy played keeps it: the changed copy wins, then the furthest
         // position, so a never-played copy does not clear one written without a date.
-        var resumeSource = copies
+        var byResumePriority = copies
             .Select((c, i) => (Copy: c, Index: i))
             .OrderByDescending(c => c.Copy.LastPlayedDate ?? DateTime.MinValue)
             .ThenByDescending(c => c.Index == changed)
-            .ThenByDescending(c => c.Copy.PositionTicks)
-            .First()
-            .Copy;
+            .ThenByDescending(c => c.Copy.PositionTicks);
+
+        // Stryker disable once Linq : FirstOrDefault differs only on no copy, and the Max over PlayCount above already throws then.
+        var resumeSource = byResumePriority.First().Copy;
 
         return copies.Select(copy => copy with
         {

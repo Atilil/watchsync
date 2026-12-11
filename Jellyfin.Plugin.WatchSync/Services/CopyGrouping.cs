@@ -31,6 +31,8 @@ public static class CopyGrouping
             foreach (var set in ConnectedSets(links, ambiguousSides.Keys.ToHashSet()))
             {
                 var disagreements = Disagreements(set, copies, settings);
+                // Stryker disable once Block,Statement : without the continue, an empty disagreement list yields no
+                // ambiguous copy in either search below, so nothing is set aside and the result is the same.
                 if (disagreements.Count == 0)
                 {
                     continue;
@@ -45,8 +47,8 @@ public static class CopyGrouping
                 {
                     var setAside = ambiguousSides.Keys.ToHashSet();
                     ambiguousCopies = disagreements
-                        .SelectMany(d => Reachable(links, d.SideA, setAside.Append(d.SideB).ToHashSet())
-                            .Intersect(Reachable(links, d.SideB, setAside.Append(d.SideA).ToHashSet()))
+                        .SelectMany(d => Reachable(links, d.SideA, new HashSet<int>(setAside) { d.SideB })
+                            .Intersect(Reachable(links, d.SideB, new HashSet<int>(setAside) { d.SideA }))
                             .Select(c => (Copy: c, d.SideA, d.SideB)))
                         .ToList();
                 }
@@ -79,13 +81,14 @@ public static class CopyGrouping
     private static List<(int SideA, int SideB)> Disagreements(List<int> set, IReadOnlyList<MediaFacts> copies, IdentitySettings settings)
     {
         var disagreements = new List<(int SideA, int SideB)>();
-        for (var i = 0; i < set.Count; i++)
+        foreach (var (i, a) in set.Index())
         {
             for (var j = i + 1; j < set.Count; j++)
             {
-                if (MediaIdentity.Disagree(copies[set[i]], copies[set[j]], settings))
+                var b = set[j];
+                if (MediaIdentity.Disagree(copies[a], copies[b], settings))
                 {
-                    disagreements.Add((set[i], set[j]));
+                    disagreements.Add((a, b));
                 }
             }
         }
@@ -115,13 +118,13 @@ public static class CopyGrouping
         }
 
         var links = copies.Select(_ => new HashSet<int>()).ToList();
-        foreach (var bucket in buckets.Values.Where(b => b.Count > 1))
+        foreach (var bucket in buckets.Values)
         {
-            for (var x = 0; x < bucket.Count; x++)
+            foreach (var (x, a) in bucket.Index())
             {
                 for (var y = x + 1; y < bucket.Count; y++)
                 {
-                    var (a, b) = (bucket[x], bucket[y]);
+                    var b = bucket[y];
                     if (!links[a].Contains(b)
                         && MediaIdentity.AreSame(copies[a], copies[b], settings))
                     {
@@ -159,6 +162,9 @@ public static class CopyGrouping
     /// <summary>The copies reachable from <paramref name="start"/> without entering <paramref name="avoid"/>.</summary>
     private static HashSet<int> Reachable(List<HashSet<int>> links, int start, IReadOnlySet<int> avoid)
     {
+        // Stryker disable once Initializer : links are symmetric, so any neighbour adds start back. A start with no neighbour
+        // outside avoid gives an empty set instead of a singleton: a set of fewer than two copies has no disagreement and
+        // is never a group, and the two-sided search never keeps a side in its intersection, as the other search avoids it.
         var reached = new HashSet<int> { start };
         var stack = new Stack<int>([start]);
         while (stack.TryPop(out var copy))
