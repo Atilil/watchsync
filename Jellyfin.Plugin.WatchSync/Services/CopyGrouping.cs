@@ -30,29 +30,28 @@ public static class CopyGrouping
             changed = false;
             foreach (var set in ConnectedSets(links, ambiguousSides.Keys.ToHashSet()))
             {
-                var pairs = DisagreeingPairs(set, copies, settings);
-                if (pairs.Count == 0)
+                var disagreements = Disagreements(set, copies, settings);
+                if (disagreements.Count == 0)
                 {
                     continue;
                 }
 
                 // Prefer the copies linked to both sides; only a long chain has none, and then every
                 // copy reaching both sides without going through the other one is set aside.
-                var middles = pairs
-                    .SelectMany(p => set.Where(c => links[c].Contains(p.X) && links[c].Contains(p.Y)).Select(c => (Copy: c, p.X, p.Y)))
+                var ambiguousCopies = disagreements
+                    .SelectMany(d => set.Where(c => links[c].Contains(d.SideA) && links[c].Contains(d.SideB)).Select(c => (Copy: c, d.SideA, d.SideB)))
                     .ToList();
-                if (middles.Count == 0)
+                if (ambiguousCopies.Count == 0)
                 {
                     var setAside = ambiguousSides.Keys.ToHashSet();
-                    middles = pairs
-                        .SelectMany(p => Reachable(links, p.X, setAside.Append(p.Y).ToHashSet())
-                            .Intersect(Reachable(links, p.Y, setAside.Append(p.X).ToHashSet()))
-                            .Where(c => c != p.X && c != p.Y)
-                            .Select(c => (Copy: c, p.X, p.Y)))
+                    ambiguousCopies = disagreements
+                        .SelectMany(d => Reachable(links, d.SideA, setAside.Append(d.SideB).ToHashSet())
+                            .Intersect(Reachable(links, d.SideB, setAside.Append(d.SideA).ToHashSet()))
+                            .Select(c => (Copy: c, d.SideA, d.SideB)))
                         .ToList();
                 }
 
-                foreach (var (copy, x, y) in middles)
+                foreach (var (copy, sideA, sideB) in ambiguousCopies)
                 {
                     if (!ambiguousSides.TryGetValue(copy, out var sides))
                     {
@@ -60,8 +59,8 @@ public static class CopyGrouping
                         ambiguousSides[copy] = sides;
                     }
 
-                    sides.Add(x);
-                    sides.Add(y);
+                    sides.Add(sideA);
+                    sides.Add(sideB);
                     changed = true;
                 }
             }
@@ -77,21 +76,21 @@ public static class CopyGrouping
         return new CopyGroups(groups, ambiguous);
     }
 
-    private static List<(int X, int Y)> DisagreeingPairs(List<int> set, IReadOnlyList<MediaFacts> copies, IdentitySettings settings)
+    private static List<(int SideA, int SideB)> Disagreements(List<int> set, IReadOnlyList<MediaFacts> copies, IdentitySettings settings)
     {
-        var pairs = new List<(int X, int Y)>();
+        var disagreements = new List<(int SideA, int SideB)>();
         for (var i = 0; i < set.Count; i++)
         {
             for (var j = i + 1; j < set.Count; j++)
             {
                 if (MediaIdentity.Disagree(copies[set[i]], copies[set[j]], settings))
                 {
-                    pairs.Add((set[i], set[j]));
+                    disagreements.Add((set[i], set[j]));
                 }
             }
         }
 
-        return pairs;
+        return disagreements;
     }
 
     /// <summary>

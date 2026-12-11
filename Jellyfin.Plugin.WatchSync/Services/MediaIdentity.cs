@@ -11,6 +11,21 @@ namespace Jellyfin.Plugin.WatchSync.Services;
 public static class MediaIdentity
 {
     /// <summary>
+    /// What the provider ids of two copies say about their identity.
+    /// </summary>
+    private enum IdComparison
+    {
+        /// <summary>At least one provider has the same id on both copies, and none has two different ids.</summary>
+        Agree,
+
+        /// <summary>A provider has two different ids: a disagreement.</summary>
+        Disagree,
+
+        /// <summary>No provider is present on both copies, so the ids cannot decide.</summary>
+        Undecided,
+    }
+
+    /// <summary>
     /// Returns true when both copies are the same movie, or the same episode of the same series.
     /// </summary>
     /// <param name="a">First copy.</param>
@@ -33,16 +48,15 @@ public static class MediaIdentity
                 return false;
             }
 
-            return IdsAgree(a.SeriesProviderIds, b.SeriesProviderIds, settings.SeriesProviders) == true;
+            return CompareIds(a.SeriesProviderIds, b.SeriesProviderIds, settings.SeriesProviders) == IdComparison.Agree;
         }
 
-        var verdict = IdsAgree(a.ProviderIds, b.ProviderIds, settings.MovieProviders);
-        if (verdict.HasValue)
+        return CompareIds(a.ProviderIds, b.ProviderIds, settings.MovieProviders) switch
         {
-            return verdict.Value;
-        }
-
-        return settings.TitleFallback && TitleAndYearMatch(a, b);
+            IdComparison.Agree => true,
+            IdComparison.Disagree => false,
+            _ => settings.TitleFallback && TitleAndYearMatch(a, b),
+        };
     }
 
     /// <summary>
@@ -66,10 +80,10 @@ public static class MediaIdentity
         {
             return a.Season != b.Season
                 || a.Episode != b.Episode
-                || IdsAgree(a.SeriesProviderIds, b.SeriesProviderIds, settings.SeriesProviders) == false;
+                || CompareIds(a.SeriesProviderIds, b.SeriesProviderIds, settings.SeriesProviders) == IdComparison.Disagree;
         }
 
-        return IdsAgree(a.ProviderIds, b.ProviderIds, settings.MovieProviders) == false;
+        return CompareIds(a.ProviderIds, b.ProviderIds, settings.MovieProviders) == IdComparison.Disagree;
     }
 
     /// <summary>
@@ -139,17 +153,16 @@ public static class MediaIdentity
     }
 
     /// <summary>
-    /// Compares the ids of the given providers. True: at least one matches and none conflicts.
-    /// False: a provider has two different ids. Null: no provider is present on both sides.
+    /// What the ids of the given providers say about two copies: see <see cref="IdComparison"/>.
     /// </summary>
-    private static bool? IdsAgree(
+    private static IdComparison CompareIds(
         IReadOnlyDictionary<string, string>? a,
         IReadOnlyDictionary<string, string>? b,
         IReadOnlyList<string> providers)
     {
         if (a is null || b is null)
         {
-            return null;
+            return IdComparison.Undecided;
         }
 
         var anyMatch = false;
@@ -162,12 +175,12 @@ public static class MediaIdentity
 
             if (!string.Equals(idA, idB, StringComparison.OrdinalIgnoreCase))
             {
-                return false;
+                return IdComparison.Disagree;
             }
 
             anyMatch = true;
         }
 
-        return anyMatch ? true : null;
+        return anyMatch ? IdComparison.Agree : IdComparison.Undecided;
     }
 }
