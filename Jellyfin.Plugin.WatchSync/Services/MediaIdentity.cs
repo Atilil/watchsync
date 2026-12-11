@@ -168,7 +168,11 @@ public static class MediaIdentity
         var anyMatch = false;
         foreach (var provider in providers)
         {
-            if (!a.TryGetValue(provider, out var idA) || !b.TryGetValue(provider, out var idB))
+            // Two statements rather than one short-circuit condition: a mutated `||` would leave
+            // idB unassigned, and Stryker then drops every mutant of this method as a compile error.
+            var inA = a.TryGetValue(provider, out var idA);
+            var inB = b.TryGetValue(provider, out var idB);
+            if (!inA || !inB)
             {
                 continue;
             }
