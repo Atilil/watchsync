@@ -114,10 +114,8 @@ public class FullSyncTask : IScheduledTask
     /// </summary>
     private List<List<BaseItem>> FindCopyGroups(PluginConfiguration config, CancellationToken cancellationToken)
     {
-        var excludedLibraries = config.ExcludedLibraryIds ?? new List<string>();
-
-        var items = new List<BaseItem>();
-        var facts = new List<MediaFacts>();
+        var reader = CopyReader.From(config);
+        var copies = new List<Copy>();
         foreach (var item in _libraryManager.GetItemList(new InternalItemsQuery
         {
             IncludeItemTypes = [BaseItemKind.Movie, BaseItemKind.Episode],
@@ -125,33 +123,32 @@ public class FullSyncTask : IScheduledTask
             Recursive = true
         }))
         {
-            var itemFacts = GroupFinder.ToFacts(item);
-            if (itemFacts is not null && !GroupFinder.IsInExcludedLibrary(item, excludedLibraries))
+            var copy = reader.Read(item);
+            if (copy is not null)
             {
-                items.Add(item);
-                facts.Add(itemFacts);
+                copies.Add(copy);
             }
         }
 
-        _logger.LogInformation("Full sync: {ItemCount} movie(s) and episode(s) loaded", items.Count);
+        _logger.LogInformation("Full sync: {ItemCount} movie(s) and episode(s) loaded", copies.Count);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var grouping = CopyGrouping.Build(facts, IdentitySettings.From(config));
+        var grouping = CopyGrouping.Build(copies.Select(c => c.Facts).ToList(), IdentitySettings.From(config));
 
         foreach (var ambiguous in grouping.Ambiguous)
         {
-            var item = items[ambiguous.Index];
+            var copy = copies[ambiguous.Index];
             _logger.LogWarning(
                 "Ambiguous copy not synced: {ItemName} ({ItemId}) in library {Library}, ids {Ids}, conflicting copies: {Conflicts}. Fix the provider ids of these copies.",
-                item.Name,
-                item.Id,
-                GroupFinder.GetLibrary(item)?.Name ?? "unknown",
-                facts[ambiguous.Index].Describe(),
-                string.Join("; ", ambiguous.ConflictingWith.Select(i => $"{items[i].Name} ({items[i].Id}) {facts[i].Describe()}")));
+                copy.Item.Name,
+                copy.Item.Id,
+                CopyReader.GetLibrary(copy.Item)?.Name ?? "unknown",
+                copy.Facts.Describe(),
+                Copy.DescribeConflicts(copies, ambiguous));
         }
 
         return grouping.Groups
-            .Select(group => group.Select(i => items[i]).ToList())
+            .Select(group => group.Select(i => copies[i].Item).ToList())
             .ToList();
     }
 

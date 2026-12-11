@@ -4,7 +4,6 @@ using System.Linq;
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.WatchSync.Configuration;
 using MediaBrowser.Controller.Entities;
-using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using Microsoft.Extensions.Logging;
@@ -36,39 +35,38 @@ public class GroupFinder : IGroupFinder
     public IReadOnlyList<BaseItem> FindGroup(BaseItem item)
     {
         var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
-        var excludedLibraries = config.ExcludedLibraryIds ?? new List<string>();
+        var reader = CopyReader.From(config);
         var identitySettings = IdentitySettings.From(config);
-        var itemFacts = ToFacts(item);
-        if (itemFacts is null || IsInExcludedLibrary(item, excludedLibraries))
+        var itemCopy = reader.Read(item);
+        if (itemCopy is null)
         {
             return Array.Empty<BaseItem>();
         }
 
         // The full sync groups a whole set of linked copies at once. Follow the candidates of the
         // candidates until that set is complete, so a disagreement further along is seen here too.
-        var items = new List<BaseItem> { item };
-        var facts = new List<MediaFacts> { itemFacts };
+        var copies = new List<Copy> { itemCopy };
         var found = new HashSet<Guid> { item.Id };
-        for (var next = 0; next < items.Count; next++)
+        for (var next = 0; next < copies.Count; next++)
         {
-            foreach (var candidate in FindCandidates(items[next], facts[next], identitySettings))
+            var copy = copies[next];
+            foreach (var candidate in FindCandidates(copy, identitySettings))
             {
-                if (found.Contains(candidate.Id) || IsInExcludedLibrary(candidate, excludedLibraries))
+                if (found.Contains(candidate.Id))
                 {
                     continue;
                 }
 
-                var candidateFacts = ToFacts(candidate);
-                if (candidateFacts is not null && MediaIdentity.AreSame(facts[next], candidateFacts, identitySettings))
+                var candidateCopy = reader.Read(candidate);
+                if (candidateCopy is not null && MediaIdentity.AreSame(copy.Facts, candidateCopy.Facts, identitySettings))
                 {
                     found.Add(candidate.Id);
-                    items.Add(candidate);
-                    facts.Add(candidateFacts);
+                    copies.Add(candidateCopy);
                 }
             }
         }
 
-        var grouping = CopyGrouping.Build(facts, identitySettings);
+        var grouping = CopyGrouping.Build(copies.Select(c => c.Facts).ToList(), identitySettings);
 
         // Debug only: the full sync already warns once per ambiguous copy, live sync would on every playback.
         var ambiguous = grouping.Ambiguous.FirstOrDefault(a => a.Index == 0);
@@ -78,8 +76,8 @@ public class GroupFinder : IGroupFinder
                 "Live sync skipped, ambiguous copy: {ItemName} ({ItemId}) {Ids}, conflicting copies: {Conflicts}",
                 item.Name,
                 item.Id,
-                itemFacts.Describe(),
-                string.Join("; ", ambiguous.ConflictingWith.Select(i => $"{items[i].Name} ({items[i].Id}) {facts[i].Describe()}")));
+                itemCopy.Facts.Describe(),
+                Copy.DescribeConflicts(copies, ambiguous));
             return Array.Empty<BaseItem>();
         }
 
@@ -90,31 +88,13 @@ public class GroupFinder : IGroupFinder
             return Array.Empty<BaseItem>();
         }
 
-        return group.Select(i => items[i]).ToList();
+        return group.Select(i => copies[i].Item).ToList();
     }
 
-    /// <summary>
-    /// Translates a Jellyfin item into the plain facts used by <see cref="MediaIdentity"/>.
-    /// Returns null for item types WatchSync does not handle.
-    /// </summary>
-    /// <param name="item">The Jellyfin item.</param>
-    /// <returns>The item's facts, or null.</returns>
-    public static MediaFacts? ToFacts(BaseItem item) => item switch
-    {
-        Movie movie => new MediaFacts(MediaKind.Movie, movie.ProviderIds, Title: movie.Name, Year: movie.ProductionYear),
-        Episode episode => new MediaFacts(
-            MediaKind.Episode,
-            episode.ProviderIds,
-            episode.Series?.ProviderIds,
-            episode.ParentIndexNumber,
-            episode.IndexNumber),
-        _ => null
-    };
-
-    private List<BaseItem> FindCandidates(BaseItem item, MediaFacts facts, IdentitySettings identitySettings)
-        => item is Episode episode
+    private List<BaseItem> FindCandidates(Copy copy, IdentitySettings identitySettings)
+        => copy.Item is Episode episode
             ? FindEpisodeCandidates(episode, identitySettings)
-            : FindMovieCandidates(facts, identitySettings);
+            : FindMovieCandidates(copy.Facts, identitySettings);
 
     private List<BaseItem> FindMovieCandidates(MediaFacts source, IdentitySettings identitySettings)
     {
@@ -197,39 +177,5 @@ public class GroupFinder : IGroupFinder
         }
 
         return known;
-    }
-
-    internal static bool IsInExcludedLibrary(BaseItem item, List<string> excludedLibraries)
-    {
-        if (excludedLibraries.Count == 0)
-        {
-            return false;
-        }
-
-        var libraryId = GetLibraryId(item);
-        return libraryId is not null && excludedLibraries.Contains(libraryId.Value.ToString());
-    }
-
-    private static Guid? GetLibraryId(BaseItem item) => GetLibrary(item)?.Id ?? item.ParentId;
-
-    /// <summary>
-    /// The library (top-level folder) holding the item, or null when it cannot be found.
-    /// </summary>
-    /// <param name="item">The item.</param>
-    /// <returns>The library folder, or null.</returns>
-    internal static Folder? GetLibrary(BaseItem item)
-    {
-        var parent = item;
-        while (parent != null)
-        {
-            if (parent is Folder folder && folder.IsTopParent)
-            {
-                return folder;
-            }
-
-            parent = parent.GetParent();
-        }
-
-        return null;
     }
 }
