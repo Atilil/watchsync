@@ -29,6 +29,7 @@ public class WatchSyncService : IHostedService
     private readonly IUserDataManager _userDataManager;
     private readonly IUserManager _userManager;
     private readonly IGroupFinder _groupFinder;
+    private readonly IWatchStateStore _watchStates;
     private readonly GroupSync _groupSync;
     private readonly ILogger<WatchSyncService> _logger;
 
@@ -37,20 +38,21 @@ public class WatchSyncService : IHostedService
     /// </summary>
     /// <param name="userDataManager">Jellyfin user data manager.</param>
     /// <param name="userManager">Jellyfin user manager.</param>
-    /// <param name="libraryManager">Jellyfin library manager.</param>
     /// <param name="groupFinder">Finds the group of copies of a changed item.</param>
+    /// <param name="watchStates">Reads and writes the watch state of the copies.</param>
     /// <param name="logger">Logger.</param>
     public WatchSyncService(
         IUserDataManager userDataManager,
         IUserManager userManager,
-        ILibraryManager libraryManager,
         IGroupFinder groupFinder,
+        IWatchStateStore watchStates,
         ILogger<WatchSyncService> logger)
     {
         _userDataManager = userDataManager;
         _userManager = userManager;
         _groupFinder = groupFinder;
-        _groupSync = new GroupSync(libraryManager, userDataManager, logger);
+        _watchStates = watchStates;
+        _groupSync = new GroupSync(logger);
         _logger = logger;
     }
 
@@ -136,13 +138,14 @@ public class WatchSyncService : IHostedService
             group.Count - 1);
         try
         {
+            var states = _watchStates.ForUser(user, group);
             if (isReset)
             {
-                _groupSync.Reset(user, group, fields);
+                _groupSync.Reset(states, user.Username, group, fields);
             }
             else
             {
-                _groupSync.Apply(user, group, fields, changed: e.Item);
+                _groupSync.Apply(states, user.Username, group, fields, changed: e.Item);
             }
         }
         catch (Exception ex)
