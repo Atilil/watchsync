@@ -133,22 +133,22 @@ public class FullSyncTask : IScheduledTask
         _logger.LogInformation("Full sync: {ItemCount} movie(s) and episode(s) loaded", copies.Count);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var grouping = CopyGrouping.Build(copies.Select(c => c.Facts).ToList(), IdentitySettings.From(config));
+        var grouping = CopyGrouping.Build(copies, c => c.Facts, IdentitySettings.From(config));
 
         foreach (var ambiguous in grouping.Ambiguous)
         {
-            var copy = copies[ambiguous.Index];
+            var copy = ambiguous.Copy;
             _logger.LogWarning(
                 "Ambiguous copy not synced: {ItemName} ({ItemId}) in library {Library}, ids {Ids}, conflicting copies: {Conflicts}. Fix the provider ids of these copies.",
                 copy.Item.Name,
                 copy.Item.Id,
                 CopyReader.GetLibrary(copy.Item)?.Name ?? "unknown",
                 copy.Facts.Describe(),
-                Copy.DescribeConflicts(copies, ambiguous));
+                Copy.DescribeConflicts(ambiguous));
         }
 
         return grouping.Groups
-            .Select(group => group.Select(i => copies[i].Item).ToList())
+            .Select(group => group.Select(c => c.Item).ToList())
             .ToList();
     }
 

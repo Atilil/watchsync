@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -14,12 +15,27 @@ public static class CopyGrouping
     /// <summary>
     /// Groups the copies.
     /// </summary>
+    /// <typeparam name="T">The copy type; copies are told apart by their place in <paramref name="copies"/>, never by equality.</typeparam>
     /// <param name="copies">Every copy to consider.</param>
+    /// <param name="factsOf">The facts the identity compares for a copy.</param>
     /// <param name="settings">Settings of the identity that links copies; defaults to <see cref="IdentitySettings.Default"/>.</param>
-    /// <returns>The groups of two or more copies, and the ambiguous copies.</returns>
-    public static CopyGroups Build(IReadOnlyList<MediaFacts> copies, IdentitySettings? settings = null)
+    /// <returns>The groups of two or more copies, and the ambiguous copies, both in the order of <paramref name="copies"/>.</returns>
+    public static CopyGroups<T> Build<T>(IReadOnlyList<T> copies, Func<T, MediaFacts> factsOf, IdentitySettings? settings = null)
     {
-        settings ??= IdentitySettings.Default;
+        var (groups, ambiguousSides) = GroupPositions(copies.Select(factsOf).ToList(), settings ?? IdentitySettings.Default);
+        return new CopyGroups<T>(
+            groups.Select(set => set.Select(i => copies[i]).ToList()).ToList<IReadOnlyList<T>>(),
+            ambiguousSides.Select(c => new AmbiguousCopy<T>(copies[c.Key], c.Value.Select(i => copies[i]).ToList())).ToList());
+    }
+
+    /// <summary>
+    /// Groups the copies by their position in <paramref name="copies"/>.
+    /// </summary>
+    /// <returns>The groups of two or more copies, each sorted, and each ambiguous copy with the sides it links.</returns>
+    private static (List<List<int>> Groups, SortedDictionary<int, SortedSet<int>> AmbiguousSides) GroupPositions(
+        IReadOnlyList<MediaFacts> copies,
+        IdentitySettings settings)
+    {
         var links = FindLinks(copies, settings);
         var ambiguousSides = new SortedDictionary<int, SortedSet<int>>();
 
@@ -71,11 +87,8 @@ public static class CopyGrouping
 
         var groups = ConnectedSets(links, ambiguousSides.Keys.ToHashSet())
             .Where(set => set.Count > 1)
-            .ToList<IReadOnlyList<int>>();
-        var ambiguous = ambiguousSides
-            .Select(c => new AmbiguousCopy(c.Key, c.Value.ToList()))
             .ToList();
-        return new CopyGroups(groups, ambiguous);
+        return (groups, ambiguousSides);
     }
 
     private static List<(int SideA, int SideB)> Disagreements(List<int> set, IReadOnlyList<MediaFacts> copies, IdentitySettings settings)

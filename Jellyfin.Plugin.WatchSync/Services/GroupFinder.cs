@@ -66,10 +66,10 @@ public class GroupFinder : IGroupFinder
             }
         }
 
-        var grouping = CopyGrouping.Build(copies.Select(c => c.Facts).ToList(), identitySettings);
+        var grouping = CopyGrouping.Build(copies, c => c.Facts, identitySettings);
 
         // Debug only: the full sync already warns once per ambiguous copy, live sync would on every playback.
-        var ambiguous = grouping.Ambiguous.FirstOrDefault(a => a.Index == 0);
+        var ambiguous = grouping.Ambiguous.FirstOrDefault(a => ReferenceEquals(a.Copy, itemCopy));
         if (ambiguous is not null)
         {
             _logger.LogDebug(
@@ -77,18 +77,18 @@ public class GroupFinder : IGroupFinder
                 item.Name,
                 item.Id,
                 itemCopy.Facts.Describe(),
-                Copy.DescribeConflicts(copies, ambiguous));
+                Copy.DescribeConflicts(ambiguous));
             return Array.Empty<BaseItem>();
         }
 
-        var group = grouping.Groups.FirstOrDefault(g => g.Contains(0));
+        var group = grouping.Groups.FirstOrDefault(g => g.Any(c => ReferenceEquals(c, itemCopy)));
         if (group is null)
         {
             _logger.LogDebug("Live sync skipped, no other copy of {ItemName} ({ItemId})", item.Name, item.Id);
             return Array.Empty<BaseItem>();
         }
 
-        return group.Select(i => copies[i].Item).ToList();
+        return group.Select(c => c.Item).ToList();
     }
 
     private List<BaseItem> FindCandidates(Copy copy, IdentitySettings identitySettings)
