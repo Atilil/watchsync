@@ -20,7 +20,7 @@ public class FullSyncTask : IScheduledTask
 {
     private readonly ILibraryManager _libraryManager;
     private readonly IUserManager _userManager;
-    private readonly IUserDataManager _userDataManager;
+    private readonly IWatchStateStore _watchStates;
     private readonly ILogger<FullSyncTask> _logger;
     private readonly GroupSync _groupSync;
 
@@ -29,19 +29,19 @@ public class FullSyncTask : IScheduledTask
     /// </summary>
     /// <param name="libraryManager">Jellyfin library manager.</param>
     /// <param name="userManager">Jellyfin user manager.</param>
-    /// <param name="userDataManager">Jellyfin user data manager.</param>
+    /// <param name="watchStates">Reads and writes the watch state of the copies.</param>
     /// <param name="logger">Logger.</param>
     public FullSyncTask(
         ILibraryManager libraryManager,
         IUserManager userManager,
-        IUserDataManager userDataManager,
+        IWatchStateStore watchStates,
         ILogger<FullSyncTask> logger)
     {
         _libraryManager = libraryManager;
         _userManager = userManager;
-        _userDataManager = userDataManager;
+        _watchStates = watchStates;
         _logger = logger;
-        _groupSync = new GroupSync(libraryManager, userDataManager, logger);
+        _groupSync = new GroupSync(logger);
     }
 
     /// <inheritdoc />
@@ -152,11 +152,7 @@ public class FullSyncTask : IScheduledTask
 
     private int SyncUser(Jellyfin.Database.Implementations.Entities.User user, List<List<BaseItem>> groups, SyncedFields fields)
     {
-        var allItems = groups.SelectMany(g => g).ToList();
-        var batch = allItems.Count > 0
-            ? _userDataManager.GetUserDataBatch(allItems, user)
-            : new Dictionary<Guid, UserItemData>();
-
-        return groups.Sum(group => _groupSync.Apply(user, group, fields, batch));
+        var states = _watchStates.ForUser(user, groups.SelectMany(g => g).ToList());
+        return groups.Sum(group => _groupSync.Apply(states, user.Username, group, fields));
     }
 }
