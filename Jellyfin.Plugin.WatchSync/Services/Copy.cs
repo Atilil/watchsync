@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using MediaBrowser.Controller.Entities;
 
@@ -14,11 +13,10 @@ public sealed record Copy(BaseItem Item, MediaFacts Facts)
     /// <summary>
     /// Describes the copies an ambiguous copy conflicts through, for the log.
     /// </summary>
-    /// <param name="copies">The copies given to the grouping.</param>
-    /// <param name="ambiguous">An ambiguous copy found in <paramref name="copies"/>.</param>
+    /// <param name="ambiguous">An ambiguous copy from the grouping.</param>
     /// <returns>Each conflicting copy as "Name (Id) ids", separated by "; ".</returns>
-    public static string DescribeConflicts(IReadOnlyList<Copy> copies, AmbiguousCopy ambiguous)
-        => string.Join("; ", ambiguous.ConflictingWith.Select(i => copies[i].Describe()));
+    public static string DescribeConflicts(AmbiguousCopy<Copy> ambiguous)
+        => string.Join("; ", ambiguous.ConflictingWith.Select(c => c.Describe()));
 
     private string Describe() => $"{Item.Name} ({Item.Id}) {Facts.Describe()}";
 }

@@ -52,7 +52,7 @@ public class CopyReaderTests
             MovieCopy("aaaaaaaa-0000-0000-0000-000000000003", "Heat (1986)", new() { ["Tmdb"] = "11111" }),
         };
 
-        var description = Copy.DescribeConflicts(copies, new AmbiguousCopy(1, [0, 2]));
+        var description = Copy.DescribeConflicts(new AmbiguousCopy<Copy>(copies[1], [copies[0], copies[2]]));
 
         Assert.Equal(
             "Heat (aaaaaaaa-0000-0000-0000-000000000001) [Tmdb=949]; Heat (1986) (aaaaaaaa-0000-0000-0000-000000000003) [Tmdb=11111]",
