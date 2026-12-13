@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
-using Jellyfin.Plugin.WatchSync.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
@@ -32,11 +31,10 @@ public class GroupFinder : IGroupFinder
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<BaseItem> FindGroup(BaseItem item)
+    public IReadOnlyList<BaseItem> FindGroup(BaseItem item, SyncSettings settings)
     {
-        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
-        var reader = CopyReader.From(config);
-        var identitySettings = IdentitySettings.From(config);
+        var reader = settings.Reader;
+        var identitySettings = settings.Identity;
         var itemCopy = reader.Read(item);
         if (itemCopy is null)
         {
