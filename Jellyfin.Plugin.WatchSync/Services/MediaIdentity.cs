@@ -168,11 +168,10 @@ public static class MediaIdentity
         var anyMatch = false;
         foreach (var provider in providers)
         {
-            // Two statements rather than one short-circuit condition: a mutated `||` would leave
-            // idB unassigned, and Stryker then drops every mutant of this method as a compile error.
-            var inA = a.TryGetValue(provider, out var idA);
-            var inB = b.TryGetValue(provider, out var idB);
-            if (!inA || !inB)
+            // An empty id is an unknown id, as Jellyfin's own TryGetProviderId treats it.
+            var idA = a.GetValueOrDefault(provider);
+            var idB = b.GetValueOrDefault(provider);
+            if (string.IsNullOrEmpty(idA) || string.IsNullOrEmpty(idB))
             {
                 continue;
             }
