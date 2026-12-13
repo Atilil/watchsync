@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Jellyfin.Database.Implementations.Entities;
-using Jellyfin.Plugin.WatchSync.Configuration;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
@@ -32,17 +31,6 @@ public class GroupSync
         _userDataManager = userDataManager;
         _logger = logger;
     }
-
-    /// <summary>
-    /// The fields the administrator chose to sync.
-    /// </summary>
-    /// <param name="config">Plugin configuration.</param>
-    /// <returns>The merge fields matching the configuration.</returns>
-    public static SyncedFields SyncedFieldsFrom(PluginConfiguration config) => new(
-        config.SyncWatchedStatus,
-        config.SyncPlaybackPosition,
-        config.SyncPlayCount,
-        config.SyncLastPlayedDate);
 
     /// <summary>
     /// Merges the group's watch state and writes only the copies whose state changed.

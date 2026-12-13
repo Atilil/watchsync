@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
-using Jellyfin.Plugin.WatchSync.Configuration;
 using Jellyfin.Plugin.WatchSync.Services;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
@@ -75,27 +74,26 @@ public class FullSyncTask : IScheduledTask
     public Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
         var config = Plugin.Instance?.Configuration;
-        if (config is null || !config.IsEnabled)
+        var settings = config is null ? null : SyncSettings.From(config);
+        if (settings is null || !settings.Enabled)
         {
             _logger.LogInformation("Plugin disabled, full sync skipped");
             return Task.CompletedTask;
         }
 
         progress.Report(0);
-        var groups = FindCopyGroups(config, cancellationToken);
+        var groups = FindCopyGroups(settings, cancellationToken);
         _logger.LogInformation("Full sync: {GroupCount} group(s) of copies found", groups.Count);
 
         var users = _userManager.GetUsers()
-            .Where(u => !config.ExcludedUserIds.Contains(u.Id.ToString()))
+            .Where(u => !settings.IsExcluded(u.Id))
             .ToList();
-
-        var fields = GroupSync.SyncedFieldsFrom(config);
 
         var updated = 0;
         for (var u = 0; u < users.Count; u++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            updated += SyncUser(users[u], groups, fields);
+            updated += SyncUser(users[u], groups, settings.Fields);
             progress.Report(20 + (80.0 * (u + 1) / users.Count));
         }
 
@@ -112,9 +110,9 @@ public class FullSyncTask : IScheduledTask
     /// Groups every movie and episode outside the excluded libraries, and warns about each
     /// ambiguous copy so the administrator can fix its metadata.
     /// </summary>
-    private List<List<BaseItem>> FindCopyGroups(PluginConfiguration config, CancellationToken cancellationToken)
+    private List<List<BaseItem>> FindCopyGroups(SyncSettings settings, CancellationToken cancellationToken)
     {
-        var reader = CopyReader.From(config);
+        var reader = settings.Reader;
         var copies = new List<Copy>();
         foreach (var item in _libraryManager.GetItemList(new InternalItemsQuery
         {
@@ -133,7 +131,7 @@ public class FullSyncTask : IScheduledTask
         _logger.LogInformation("Full sync: {ItemCount} movie(s) and episode(s) loaded", copies.Count);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var grouping = CopyGrouping.Build(copies, c => c.Facts, IdentitySettings.From(config));
+        var grouping = CopyGrouping.Build(copies, c => c.Facts, settings.Identity);
 
         foreach (var ambiguous in grouping.Ambiguous)
         {

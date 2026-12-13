@@ -90,12 +90,18 @@ public class WatchSyncService : IHostedService
         }
 
         var config = Plugin.Instance?.Configuration;
-        if (config is null || !config.IsEnabled || e.Item is null || e.UserId == Guid.Empty)
+        if (config is null)
         {
             return;
         }
 
-        if (config.ExcludedUserIds.Contains(e.UserId.ToString()))
+        var settings = SyncSettings.From(config);
+        if (!settings.Enabled || e.Item is null || e.UserId == Guid.Empty)
+        {
+            return;
+        }
+
+        if (settings.IsExcluded(e.UserId))
         {
             return;
         }
@@ -106,7 +112,7 @@ public class WatchSyncService : IHostedService
             return;
         }
 
-        var group = _groupFinder.FindGroup(e.Item);
+        var group = _groupFinder.FindGroup(e.Item, settings);
         if (group.Count == 0)
         {
             return;
@@ -117,7 +123,7 @@ public class WatchSyncService : IHostedService
         // other copies: reset the group instead. Only this event proves a reset: a never-watched item
         // looks the same. With the played state not synced, the unmark concerns this copy alone: merge,
         // so it gets the group's play count and date back and the other copies stay as they are.
-        var fields = GroupSync.SyncedFieldsFrom(config);
+        var fields = settings.Fields;
         var isReset = fields.Played
             && e.SaveReason == UserDataSaveReason.TogglePlayed
             && e.UserData is { Played: false };
